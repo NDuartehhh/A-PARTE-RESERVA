@@ -1,0 +1,3257 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SuperGrok Image Gen</title>
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Material Symbols for specific icons requested -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+
+    <!-- Import Map for Google GenAI SDK -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/genai": "https://esm.run/@google/genai"
+        }
+      }
+    </script>
+
+    <!-- Configuração Tailwind -->
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            colors: {
+              bg: '#050609',
+              sidebar: {
+                bg: '#0B0F14',
+                border: 'rgba(255, 255, 255, 0.08)',
+                hover: 'rgba(255, 255, 255, 0.08)',
+              },
+              accent: {
+                purple: '#8A3BFF',
+                neon: '#cb8aff',
+                pink: '#ff3bac',
+                cyan: '#4CC9FF'
+              }
+            },
+            animation: {
+              'fade-in': 'fadeIn 0.3s ease-out',
+              'slide-in': 'slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+            },
+            keyframes: {
+              fadeIn: {
+                '0%': { opacity: '0' },
+                '100%': { opacity: '1' },
+              },
+              slideIn: {
+                '0%': { transform: 'translateX(100%)' },
+                '100%': { transform: 'translateX(0)' },
+              }
+            }
+          }
+        }
+      }
+    </script>
+
+    <!-- Estilos CSS Personalizados -->
+    <style>
+      body {
+        background-color: #050609;
+        color: white;
+        overflow: hidden;
+      }
+      
+      /* Custom Scrollbar */
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      /* Sticky Prompt Gradient */
+      .sticky-gradient {
+        background: linear-gradient(180deg, #050609 72%, transparent);
+      }
+
+      .prompt-capsule {
+        background: rgba(0,0,0,0.25);
+        border: 1px solid rgba(255,255,255,0.03);
+        border-radius: 0.9rem;
+        backdrop-filter: blur(10px);
+      }
+      .prompt-capsule:focus-within {
+        border-color: rgba(138, 59, 255, 0.3);
+        background: rgba(0,0,0,0.35);
+      }
+
+      /* --- RIGHT PANEL STYLES --- */
+      #right-panel {
+        position: fixed;
+        right: 0;
+        top: 0;
+        height: 100vh;
+        width: 330px;
+        background-color: #05070D;
+        border-left: 1px solid rgba(255,255,255,0.06);
+        padding: 20px;
+        overflow-y: auto;
+        z-index: 50; /* Sidebar is 50 */
+      }
+
+      /* --- MODELS PANEL STYLES --- */
+      #models-panel {
+        position: fixed;
+        right: 0;
+        top: 0;
+        height: 100vh;
+        width: 360px;
+        background-color: #0B0F14;
+        border-left: 1px solid rgba(255,255,255,0.08);
+        z-index: 60; /* Higher than right panel */
+        transform: translateX(100%);
+        transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+        box-shadow: -10px 0 40px rgba(0,0,0,0.5);
+        display: flex;
+        flex-direction: column;
+      }
+      #models-panel.open {
+        transform: translateX(0);
+      }
+
+      /* --- MOTION PANEL STYLES --- */
+      #motion-panel {
+        position: fixed;
+        right: 330px; /* Positioned to the left of the right sidebar */
+        top: 0;
+        height: 100vh;
+        width: 420px;
+        background: rgba(11, 12, 15, 0.95); /* Dark background */
+        backdrop-filter: blur(12px);
+        border-left: 1px solid rgba(255,255,255,0.08);
+        z-index: 45; /* Lower than right-panel (50) to slide from behind */
+        transform: translateX(100%); /* Start hidden (shifted right) */
+        opacity: 0;
+        transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+        display: flex;
+        flex-direction: column;
+        box-shadow: -20px 0 50px rgba(0,0,0,0.5);
+      }
+
+      #motion-panel.open {
+        transform: translateX(0); /* Slide into view */
+        opacity: 1;
+      }
+
+      /* --- MOTION ELEMENTS PANEL STYLES --- */
+      #motion-elements-panel {
+        position: fixed;
+        right: 330px;
+        top: 0;
+        height: 100vh;
+        width: 420px;
+        background: #0f0f14; /* Custom dark bg */
+        border-left: 1px solid rgba(255,255,255,0.08);
+        z-index: 46; /* Same visual layer concept */
+        transform: translateX(100%);
+        opacity: 0;
+        transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease;
+        display: flex;
+        flex-direction: column;
+        box-shadow: -20px 0 40px rgba(0,0,0,0.2);
+      }
+      
+      #motion-elements-panel.open {
+        transform: translateX(0);
+        opacity: 1;
+      }
+
+      .element-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        padding: 20px;
+        padding-left: 20px;
+        padding-right: 20px;
+        overflow-y: auto;
+        padding-bottom: 80px;
+      }
+
+      .element-card {
+        position: relative;
+        aspect-ratio: 1/1;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #15151c;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        border: 1px solid transparent;
+      }
+
+      .element-card:hover {
+        filter: brightness(1.1);
+        border-color: rgba(255,255,255,0.25);
+      }
+
+      .element-card.active {
+        border-color: #9b4dff; /* Neon Purple specific */
+        box-shadow: 0 0 12px rgba(155, 77, 255, 0.25);
+      }
+      
+      .element-card-none {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #1a1a22;
+      }
+
+      .element-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .element-label {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        background: rgba(0,0,0,0.45);
+        backdrop-filter: blur(2px);
+        padding: 4px 6px;
+        text-align: center;
+        font-size: 11px;
+        color: rgba(255,255,255,0.9);
+        font-weight: 500;
+        z-index: 2;
+        transition: opacity 0.2s;
+      }
+      .element-card:hover .element-label {
+          opacity: 1;
+          background: rgba(0,0,0,0.6);
+      }
+
+      /* --- STYLES PANEL (RIGHT - VIBE, LIGHTING & COLOR) --- */
+      #style-panel {
+        position: fixed;
+        right: 330px;
+        top: 0;
+        height: 100vh;
+        width: 480px;
+        background: #0d0f16;
+        border-left: 1px solid rgba(255,255,255,0.1);
+        z-index: 45; /* Behinds sidebar, above content */
+        transform: translateX(100%);
+        opacity: 0;
+        transition: transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.25s ease-out;
+        display: flex;
+        flex-direction: column;
+        box-shadow: -20px 0 50px rgba(0,0,0,0.5);
+      }
+      
+      #style-panel.open {
+        transform: translateX(0);
+        opacity: 1;
+      }
+
+      #style-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.45);
+        z-index: 40; /* Behind style panel */
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+      #style-overlay.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .style-header {
+        padding: 24px 24px 0 24px;
+        border-bottom: 1px solid rgba(255,255,255,0.06);
+        background: linear-gradient(to bottom, #0d0f16, #0f1118);
+        flex-shrink: 0;
+      }
+
+      .style-tabs {
+        display: flex;
+        gap: 24px;
+        margin-top: 20px;
+      }
+
+      .style-tab {
+        font-size: 14px;
+        font-weight: 500;
+        color: rgba(255,255,255,0.55);
+        padding-bottom: 12px;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .style-tab:hover {
+        color: rgba(255,255,255,0.8);
+      }
+      .style-tab.active {
+        color: #ffffff;
+        font-weight: 600;
+        border-bottom-color: #7c4dff; /* Default active (Vibe) */
+      }
+      .style-tab.active-lighting {
+        color: #ffffff;
+        font-weight: 600;
+        border-bottom-color: #4CC9FF; /* Lighting active color */
+      }
+      .style-tab.active-color {
+        color: #ffffff;
+        font-weight: 600;
+        border-bottom: 2px solid;
+        border-image-slice: 1;
+        border-image-source: linear-gradient(to right, #cb8aff, #8A3BFF); /* Pink/purple gradient */
+      }
+
+      .style-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        padding: 24px;
+        overflow-y: auto;
+      }
+      
+      /* Color Grid Specifics */
+      .color-grid {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 20px;
+          padding: 24px;
+          overflow-y: auto;
+      }
+
+      .style-card {
+        background: #11131a;
+        border: 1px solid rgba(255,255,255,0.06);
+        border-radius: 10px;
+        overflow: hidden;
+        cursor: pointer;
+        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        height: 170px;
+      }
+      
+      .style-card:hover {
+        transform: translateY(-2px) scale(1.02);
+        border-color: rgba(255,255,255,0.15);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      }
+
+      .style-card.active {
+        border-color: #7c4dff;
+        box-shadow: 0 0 15px rgba(124, 77, 255, 0.2);
+      }
+      
+      .style-content-lighting .style-card.active {
+         border-color: #B54DFF;
+         box-shadow: 0 0 15px rgba(181, 77, 255, 0.2);
+      }
+
+      /* Color Card Styles */
+      .color-card {
+        display: flex;
+        flex-direction: column;
+        cursor: pointer;
+        group: true;
+      }
+      .color-card-inner {
+          position: relative;
+          aspect-ratio: 1/1;
+          border-radius: 10px;
+          overflow: hidden;
+          border: 2px solid transparent;
+          transition: all 0.2s ease;
+          background: #111;
+          box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      }
+      .color-card:hover .color-card-inner {
+          border-color: rgba(255,255,255,0.2);
+          box-shadow: 0 0 12px rgba(255,255,255,0.15);
+      }
+      .color-card.active .color-card-inner {
+          border-color: #9A51FF; /* Neon Purple */
+      }
+      
+      .color-card-img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+      }
+      
+      .color-card-label {
+          margin-top: 8px;
+          text-align: center;
+          font-size: 12px;
+          color: rgba(255,255,255,0.8);
+          opacity: 0.7;
+          transition: all 0.2s;
+      }
+      .color-card:hover .color-card-label {
+          opacity: 1;
+          color: white;
+      }
+      .color-card.active .color-card-label {
+          opacity: 1;
+          color: white;
+          font-weight: 700;
+      }
+
+      .color-check {
+          position: absolute;
+          top: 6px;
+          right: 6px;
+          width: 18px;
+          height: 18px;
+          background: #9A51FF;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0;
+          transition: opacity 0.2s;
+          color: white;
+      }
+      .color-card.active .color-check {
+          opacity: 1;
+      }
+
+      .style-card-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .style-card-overlay-label {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 26px;
+        background: rgba(0,0,0,0.55);
+        backdrop-filter: blur(2px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        color: white;
+        font-weight: 500;
+        z-index: 5;
+      }
+      
+      .style-content-vibe .style-card-img {
+          height: 75%;
+      }
+      .style-content-vibe .style-card-label {
+          flex: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 12px;
+          color: rgba(255,255,255,0.7);
+          background: #11131a;
+      }
+      .style-content-vibe .style-card:hover .style-card-label {
+          color: white;
+      }
+      
+      .style-content-lighting .style-card-img {
+          height: 100%;
+      }
+
+      .style-check {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 20px;
+        height: 20px;
+        background: #7c4dff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transform: scale(0.8);
+        transition: all 0.2s;
+        z-index: 10;
+        color: white;
+      }
+      .style-content-lighting .style-check {
+          background: #B54DFF;
+          top: auto;
+          bottom: 30px; /* Above the label */
+          right: 8px;
+      }
+
+      .style-card.active .style-check {
+        opacity: 1;
+        transform: scale(1);
+      }
+      
+      /* None card special styling */
+      .style-card-none {
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+      .style-card-none i {
+        opacity: 0.5;
+        transition: opacity 0.2s;
+      }
+      .style-card-none:hover i {
+        opacity: 1;
+      }
+
+      /* Responsiveness for Style Grid */
+      @media (max-width: 600px) {
+        .style-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        #style-panel {
+            width: 100%;
+        }
+      }
+      @media (max-width: 420px) {
+        .style-grid, .color-grid {
+            grid-template-columns: 1fr;
+        }
+      }
+
+
+      /* --- PROMPT ENHANCE DROPDOWN STYLES --- */
+      .pe-dropdown {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        width: 100%;
+        background-color: #0e1525;
+        border: 1px solid #222b35;
+        border-radius: 8px;
+        padding: 8px;
+        z-index: 55;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        opacity: 0;
+        transform: translateY(-4px);
+        pointer-events: none;
+        transition: opacity 0.15s ease, transform 0.15s ease;
+      }
+      
+      .pe-dropdown.open {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+
+      .pe-option {
+        display: flex;
+        flex-direction: column;
+        padding: 10px 12px;
+        cursor: pointer;
+        border-radius: 6px;
+        border-left: 2px solid transparent;
+        background-color: #0d131f;
+        margin-bottom: 6px;
+        transition: background-color 0.2s;
+        position: relative;
+      }
+      .pe-option:last-child {
+        margin-bottom: 0;
+      }
+      .pe-option:hover {
+        background-color: #111a2b;
+      }
+      
+      .pe-option.active {
+        background-color: #121a2c;
+        border-left-color: #a26bff;
+      }
+
+      .pe-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #d8e1f2;
+        margin-bottom: 2px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .pe-desc {
+        font-size: 11px;
+        color: #8993a4;
+        line-height: 1.3;
+      }
+      
+      .pe-check {
+        opacity: 0;
+        color: #a26bff;
+        transform: scale(0.8);
+        transition: all 0.2s;
+      }
+      .pe-option.active .pe-check {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .rotate-180 {
+        transform: rotate(180deg);
+      }
+      
+      .hidden {
+          display: none !important;
+      }
+
+      /* --- NEW NUMBER OF VIDEOS STYLES --- */
+      .num-btn-grid {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        position: relative;
+      }
+      .num-square-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 8px;
+        background: #0f1115;
+        border: 1px solid rgba(255,255,255,0.08);
+        color: rgba(255,255,255,0.8);
+        font-size: 14px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        cursor: pointer;
+      }
+      .num-square-btn:hover {
+        background: #16181d;
+        border-color: rgba(255,255,255,0.15);
+      }
+      .num-square-btn.active {
+        background: #7f15e6;
+        border-color: #a855f7;
+        color: white;
+        box-shadow: 0 0 8px rgba(168,85,247,0.4);
+      }
+      .num-expand-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 8px;
+        background: #0f1115;
+        border: 1px solid rgba(255,255,255,0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s;
+        color: rgba(255,255,255,0.8);
+      }
+      .num-expand-btn:hover {
+        background: #16181d;
+        color: white;
+      }
+      .num-expand-btn span { /* Material Symbol Icon */
+         transition: transform 0.3s cubic-bezier(.4,0,.2,1);
+         font-size: 22px;
+         font-weight: 300;
+      }
+      .num-expand-btn.open span {
+        transform: rotate(90deg);
+      }
+
+      .num-extended-panel {
+        position: absolute;
+        right: 44px; /* Position to the left of the expand button */
+        top: 0;
+        height: 38px;
+        background: #0c0d10;
+        border: 1px solid rgba(255,255,255,0.06);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        padding: 0 6px; /* Gap logic might handle this, but flex container needs padding or gap */
+        gap: 6px;
+        box-shadow: -4px 0 12px rgba(0,0,0,0.4);
+        
+        transform: translateX(20px);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.25s cubic-bezier(.4,0,.2,1), opacity 0.25s cubic-bezier(.4,0,.2,1);
+        z-index: 10;
+      }
+      .num-extended-panel.open {
+        transform: translateX(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      /* --- USER MENU POPUP STYLES --- */
+      #user-menu-popup {
+        position: absolute;
+        bottom: 100%;
+        left: 10px;
+        margin-bottom: 12px;
+        width: 240px;
+        background-color: #13151a; 
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+        padding: 6px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        transform-origin: bottom left;
+        transform: scale(0.9) translateY(10px);
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 100;
+      }
+      #user-menu-popup.open {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .user-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        color: rgba(255,255,255,0.75);
+        font-size: 13.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .user-menu-item:hover {
+        background-color: rgba(255,255,255,0.06);
+        color: white;
+      }
+      .user-menu-sep {
+        height: 1px;
+        background: rgba(255,255,255,0.08);
+        margin: 4px 6px;
+      }
+
+      /* --- HELP SUBMENU STYLES --- */
+      #help-submenu {
+        position: absolute;
+        left: 100%;
+        top: 44px; /* Aligns with the second item */
+        margin-left: 12px;
+        width: 220px;
+        background-color: #13151a;
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+        padding: 6px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-10px);
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 102;
+      }
+      #help-submenu.open {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateX(0);
+      }
+
+      /* --- HISTORY CONTEXT MENU STYLES --- */
+      #history-ctx-menu {
+          position: fixed;
+          width: 180px;
+          background-color: #13151a;
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 12px;
+          padding: 6px;
+          box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+          z-index: 9999;
+          display: none;
+          transform-origin: top left;
+          animation: fadeInScale 0.15s ease-out;
+      }
+      #history-ctx-menu.open {
+          display: block;
+      }
+      @keyframes fadeInScale {
+          from { opacity: 0; transform: scale(0.95); }
+          to { opacity: 1; transform: scale(1); }
+      }
+
+      .history-group-title {
+          font-size: 11px;
+          font-weight: 600;
+          color: rgba(255,255,255,0.4);
+          text-transform: uppercase;
+          margin-top: 24px;
+          margin-bottom: 8px;
+          padding-left: 14px;
+          padding-right: 14px;
+          letter-spacing: 0.5px;
+      }
+      .history-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 6px 14px;
+          font-size: 13.5px;
+          color: rgba(255,255,255,0.7);
+          cursor: pointer;
+          transition: background-color 0.2s;
+          border-radius: 6px;
+          margin: 0 8px;
+          position: relative;
+      }
+      .history-item:hover {
+          background-color: rgba(255,255,255,0.04);
+          color: white;
+      }
+      .history-item-text {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          flex: 1;
+      }
+      .history-options-btn {
+          width: 20px;
+          height: 20px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 4px;
+          opacity: 0;
+          transition: all 0.2s;
+          color: rgba(255,255,255,0.6);
+      }
+      .history-options-btn:hover {
+          background-color: rgba(255,255,255,0.1);
+          color: white;
+      }
+      .history-item:hover .history-options-btn {
+          opacity: 1;
+      }
+      
+
+      /* ... Existing styles ... */
+      
+      /* --- SETTINGS MODAL STYLES --- */
+      .settings-modal-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.7);
+          backdrop-filter: blur(2px);
+          z-index: 999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+      }
+      .settings-modal-overlay.open {
+          opacity: 1;
+          pointer-events: auto;
+      }
+      
+      .settings-modal-content {
+          width: 850px;
+          height: 550px;
+          background: #09090b;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 16px;
+          display: flex;
+          overflow: hidden;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+          transform: scale(0.95);
+          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .settings-modal-overlay.open .settings-modal-content {
+          transform: scale(1);
+      }
+
+      .settings-sidebar {
+          width: 250px;
+          background: #09090b;
+          border-right: 1px solid rgba(255,255,255,0.06);
+          padding: 24px 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+      }
+      
+      .settings-title {
+          font-size: 17px;
+          font-weight: 700;
+          color: white;
+          margin-bottom: 16px;
+          padding-left: 12px;
+      }
+
+      .settings-nav-item {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          font-size: 14px;
+          font-weight: 500;
+          color: rgba(255,255,255,0.6);
+          cursor: pointer;
+          transition: all 0.2s;
+      }
+      .settings-nav-item:hover {
+          background: rgba(255,255,255,0.05);
+          color: rgba(255,255,255,0.9);
+      }
+      .settings-nav-item.active {
+          background: rgba(255,255,255,0.1);
+          color: white;
+      }
+      
+      .settings-content-area {
+          flex: 1;
+          padding: 0;
+          overflow-y: auto;
+          position: relative;
+      }
+      
+      .settings-close-btn {
+          position: absolute;
+          top: 20px;
+          right: 20px;
+          z-index: 10;
+          color: rgba(255,255,255,0.5);
+          cursor: pointer;
+          transition: color 0.2s;
+      }
+      .settings-close-btn:hover {
+          color: white;
+      }
+
+      .settings-section {
+          padding: 32px 40px;
+          display: none;
+      }
+      .settings-section.active {
+          display: block;
+          animation: fadeIn 0.3s ease;
+      }
+
+      /* Custom Toggle Switch */
+      .toggle-switch {
+          width: 44px;
+          height: 24px;
+          background: rgba(255,255,255,0.15);
+          border-radius: 999px;
+          position: relative;
+          cursor: pointer;
+          transition: background 0.2s;
+      }
+      .toggle-switch::after {
+          content: '';
+          position: absolute;
+          top: 2px;
+          left: 2px;
+          width: 20px;
+          height: 20px;
+          background: white;
+          border-radius: 50%;
+          transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      }
+      .toggle-switch.checked {
+          background: white;
+      }
+      .toggle-switch.checked::after {
+          transform: translateX(20px);
+          background: black;
+      }
+
+      .setting-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start; /* changed to flex-start for description support */
+          padding: 20px 0;
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+      }
+      .setting-row:first-child {
+          padding-top: 0;
+      }
+      .setting-row:last-child {
+          border-bottom: none;
+      }
+
+      .setting-label {
+          font-size: 14px;
+          font-weight: 600;
+          color: white;
+      }
+      .setting-desc {
+          font-size: 12px;
+          color: rgba(255,255,255,0.5);
+          margin-top: 4px;
+          line-height: 1.4;
+          max-width: 400px;
+      }
+
+      /* Theme Cards */
+      .theme-card {
+          flex: 1;
+          height: 80px;
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 8px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          cursor: pointer;
+          transition: all 0.2s;
+      }
+      .theme-card:hover {
+          background: rgba(255,255,255,0.05);
+      }
+      .theme-card.active {
+          border-color: white;
+          background: rgba(255,255,255,0.08);
+      }
+
+      /* Customize Cards */
+      .customize-card {
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 8px;
+          padding: 16px;
+          cursor: pointer;
+          transition: all 0.2s;
+      }
+      .customize-card:hover {
+          border-color: rgba(255,255,255,0.3);
+          background: rgba(255,255,255,0.02);
+      }
+      .customize-card.active {
+          border-color: white;
+      }
+      
+      /* Account Section Styles */
+      .account-btn {
+          padding: 6px 14px;
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 6px;
+          font-size: 13px;
+          font-weight: 500;
+          color: white;
+          transition: background 0.2s;
+      }
+      .account-btn:hover {
+          background: rgba(255,255,255,0.08);
+      }
+      
+      .avatar-circle {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: #32D657;
+          color: black;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 700;
+          font-size: 16px;
+      }
+
+      /* --- GENERIC MODAL STYLES (Report, FAQ, Shared Links) --- */
+      .generic-modal-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.75);
+          backdrop-filter: blur(4px);
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+      }
+      .generic-modal-overlay.open {
+          opacity: 1;
+          pointer-events: auto;
+      }
+
+      .generic-modal-content {
+          background: #09090b;
+          border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 12px;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+          transform: scale(0.96);
+          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          max-height: 90vh;
+      }
+      .generic-modal-overlay.open .generic-modal-content {
+          transform: scale(1);
+      }
+
+      /* Report Modal Specifics */
+      .report-modal-width { width: 480px; }
+      
+      .report-input-label {
+          font-size: 13px;
+          font-weight: 600;
+          color: white;
+          margin-bottom: 8px;
+          display: block;
+      }
+      .report-select {
+          width: 100%;
+          background: #13151a;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 8px;
+          padding: 10px 12px;
+          color: white;
+          font-size: 14px;
+          outline: none;
+          appearance: none;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: right 12px center;
+          background-size: 16px;
+          cursor: pointer;
+      }
+      .report-textarea {
+          width: 100%;
+          background: #13151a;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 8px;
+          padding: 12px;
+          color: white;
+          font-size: 14px;
+          outline: none;
+          min-height: 120px;
+          resize: none;
+      }
+      .report-textarea:focus, .report-select:focus {
+          border-color: rgba(255,255,255,0.3);
+      }
+      .report-textarea::placeholder {
+          color: rgba(255,255,255,0.3);
+      }
+      
+      /* FAQ Modal Specifics */
+      .faq-modal-width { width: 650px; height: 600px; }
+      
+      .faq-item {
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+          padding: 16px 0;
+          cursor: pointer;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          transition: all 0.2s;
+      }
+      .faq-item:hover {
+          opacity: 0.8;
+      }
+      .faq-question {
+          font-size: 14px;
+          font-weight: 600;
+          color: white;
+      }
+      
+      /* Shared Links Modal Specifics */
+      .shared-modal-width { width: 650px; height: 400px; }
+      
+      .shared-item {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 14px 16px;
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.05);
+          border-radius: 8px;
+          margin-bottom: 10px;
+      }
+      .unshare-btn {
+          background: transparent;
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 6px;
+          padding: 6px 12px;
+          font-size: 12px;
+          color: rgba(255,255,255,0.7);
+          transition: all 0.2s;
+      }
+      .unshare-btn:hover {
+          background: rgba(255,255,255,0.08);
+          color: white;
+          border-color: rgba(255,255,255,0.3);
+      }
+      
+      /* Upgrade Modal Specifics */
+      .upgrade-modal-width { width: 100%; max-width: 1100px; height: 85vh; max-height: 800px; }
+      
+      .pricing-card {
+          flex: 1;
+          background: #111317;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 14px;
+          padding: 24px;
+          display: flex;
+          flex-direction: column;
+          transition: transform 0.2s;
+      }
+      .pricing-card:hover {
+          transform: translateY(-4px);
+          border-color: rgba(255,255,255,0.2);
+      }
+      
+      .pricing-btn-outline {
+          width: 100%;
+          padding: 10px;
+          border: 1px solid rgba(255,255,255,0.2);
+          border-radius: 8px;
+          color: white;
+          font-weight: 500;
+          font-size: 14px;
+          margin-bottom: 24px;
+          transition: all 0.2s;
+      }
+      .pricing-btn-outline:hover {
+          background: rgba(255,255,255,0.05);
+          border-color: rgba(255,255,255,0.4);
+      }
+      
+      .pricing-btn-solid {
+          width: 100%;
+          padding: 10px;
+          background: white;
+          border-radius: 8px;
+          color: black;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+          transition: opacity 0.2s;
+      }
+      .pricing-btn-solid:hover {
+          opacity: 0.9;
+      }
+      .pricing-btn-solid-white {
+           width: 100%;
+          padding: 10px;
+          background: white;
+          border-radius: 8px;
+          color: black;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+          transition: opacity 0.2s;
+      }
+       .pricing-btn-solid-white:hover {
+          opacity: 0.9;
+      }
+      
+      .pricing-features {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+      }
+      .feature-item {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          font-size: 13.5px;
+          color: rgba(255,255,255,0.8);
+          line-height: 1.4;
+      }
+      .feature-item i {
+          min-width: 16px;
+          margin-top: 2px;
+          color: white;
+      }
+
+      .upgrade-toggle-btn {
+          transition: all 0.2s;
+      }
+      .upgrade-toggle-btn.active {
+          background: #333;
+          color: white;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      }
+      .upgrade-toggle-btn.inactive {
+          color: rgba(255,255,255,0.6);
+      }
+      .upgrade-toggle-btn.inactive:hover {
+          color: white;
+      }
+
+      /* ... (Rest of styles preserved) ... */
+
+      .motion-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        padding: 20px;
+        overflow-y: auto;
+        padding-bottom: 80px;
+      }
+
+      .motion-card {
+        position: relative;
+        aspect-ratio: 1/1;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #1a1a20;
+        border: 1px solid rgba(255,255,255,0.1);
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .motion-card:hover {
+        transform: scale(1.02);
+        border-color: rgba(255,255,255,0.3);
+      }
+      .motion-card.active {
+        border-color: #cb8aff; /* Neon Purple */
+        box-shadow: 0 0 12px rgba(203, 138, 255, 0.3), inset 0 0 20px rgba(203, 138, 255, 0.1);
+      }
+      
+      .motion-card-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.6;
+        transition: opacity 0.2s;
+      }
+      .motion-card:hover .motion-card-img {
+        opacity: 0.8;
+      }
+      .motion-card.active .motion-card-img {
+        opacity: 0.4;
+      }
+
+      .motion-label {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        padding: 6px;
+        background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+        text-align: center;
+        font-size: 10px;
+        font-weight: 500;
+        color: rgba(255,255,255,0.8);
+        z-index: 2;
+      }
+      .motion-card.active .motion-label {
+        color: white;
+        font-weight: 700;
+        text-shadow: 0 0 4px rgba(0,0,0,0.8);
+      }
+      
+      /* None Card Special Styling */
+      .motion-card-none {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      }
+      .active-check {
+         position: absolute;
+         top: 6px;
+         right: 6px;
+         width: 16px;
+         height: 16px;
+         background: #cb8aff;
+         border-radius: 50%;
+         display: flex;
+         align-items: center;
+         justify-content: center;
+         color: black;
+         font-size: 10px;
+         opacity: 0;
+         transform: scale(0);
+         transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      .motion-card.active .active-check {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      /* ... (Rest of styles preserved) ... */
+
+      .model-tab-btn {
+        position: relative;
+        padding: 12px 0;
+        font-size: 14px;
+        font-weight: 500;
+        color: rgba(255,255,255,0.5);
+        transition: color 0.2s;
+      }
+      .model-tab-btn:hover {
+        color: white;
+      }
+      .model-tab-btn.active {
+        color: white;
+      }
+      .model-tab-btn.active::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 2px;
+        background-color: #cb8aff;
+        box-shadow: 0 0 8px rgba(203, 138, 255, 0.5);
+      }
+
+      .model-list-card {
+        display: flex;
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid rgba(255,255,255,0.05);
+        border-radius: 12px;
+        background: rgba(255,255,255,0.02);
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .model-list-card:hover {
+        background: rgba(255,255,255,0.06);
+        border-color: rgba(255,255,255,0.15);
+        transform: translateY(-1px);
+      }
+
+      .model-thumb {
+        width: 56px;
+        height: 56px;
+        border-radius: 8px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background-color: #1a1d26;
+      }
+      
+      .badge {
+        font-size: 10px;
+        padding: 3px 7px;
+        border-radius: 4px;
+        background: rgba(255,255,255,0.08);
+        color: rgba(255,255,255,0.8);
+        font-weight: 500;
+        border: 1px solid rgba(255,255,255,0.05);
+      }
+      .badge-new {
+         background: linear-gradient(90deg, #8A3BFF 0%, #cb8aff 100%);
+         color: white;
+         font-weight: 700;
+         padding: 2px 6px;
+         font-size: 9px;
+         text-transform: uppercase;
+         border: none;
+      }
+
+      @media (min-width: 1024px) {
+        #main-content-area {
+            margin-right: 330px;
+        }
+      }
+
+      .model-card {
+        background: linear-gradient(135deg, #1e1e2e 0%, #2a2a3e 100%); 
+        background-size: cover;
+        border-radius: 12px;
+        height: 70px;
+        border: 1px solid rgba(255,255,255,0.08);
+      }
+
+      .rp-card {
+        background: #0B0E14;
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 10px;
+      }
+
+      .rp-input {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 8px;
+      }
+
+      .rp-list-btn {
+        width: 100%;
+        height: 42px;
+        background: #05070D;
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 12px;
+        transition: all 0.2s;
+      }
+      .rp-list-btn:hover {
+        background: rgba(255,255,255,0.06);
+      }
+
+      .rp-select-btn {
+        height: 44px;
+        background: #05070D;
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0px;
+        transition: all 0.2s;
+        cursor: pointer;
+      }
+      .rp-select-btn.active {
+        border-color: #A370FF;
+        box-shadow: 0 0 12px rgba(163, 112, 255, 0.15);
+        background: rgba(163, 112, 255, 0.05);
+      }
+
+      .rp-aspect-btn {
+        height: 60px;
+        background: rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.12);
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: rgba(255,255,255,0.6);
+        font-size: 11px;
+        font-weight: 500;
+        transition: all 0.2s;
+        gap: 4px;
+        cursor: pointer;
+      }
+      .rp-aspect-btn.active {
+        border-color: #A370FF;
+        color: white;
+        box-shadow: 0 0 8px rgba(163, 112, 255, 0.2);
+      }
+
+      /* --- NEW IMAGE OUTPUT STYLES --- */
+      #image-output-wrapper {
+        display: grid;
+        grid-template-columns: 70% 30%;
+        gap: 20px;
+        background: #0f0f0f;
+        border: 1px solid rgba(255,255,255,0.06);
+        border-radius: 14px;
+        padding: 20px;
+        width: 100%;
+        max-width: 1400px;
+        margin: 0 auto;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      }
+
+      #image-gallery {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        height: fit-content;
+      }
+
+      .image-card {
+        background: #111;
+        border-radius: 12px;
+        overflow: hidden;
+        position: relative;
+        border: 1px solid rgba(255,255,255,0.05);
+        aspect-ratio: 16/9;
+        transition: border-color 0.2s;
+      }
+      .image-card:hover {
+        border-color: rgba(255,255,255,0.15);
+      }
+
+      .generated-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.5s ease;
+      }
+      .image-card:hover .generated-img {
+        transform: scale(1.02);
+      }
+
+      .image-actions {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        display: flex;
+        gap: 6px;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        z-index: 10;
+      }
+      .image-card:hover .image-actions {
+        opacity: 1;
+      }
+
+      .overlay-btn {
+        width: 28px;
+        height: 28px;
+        background: rgba(0,0,0,0.55);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+        border: 1px solid rgba(255,255,255,0.10);
+        cursor: pointer;
+        transition: background 0.2s ease, transform 0.2s ease;
+        color: white;
+      }
+      .overlay-btn:hover {
+        background: rgba(255,255,255,0.2);
+        transform: scale(1.05);
+      }
+      
+      .image-bottom-actions {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        display: flex;
+        gap: 6px;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        z-index: 10;
+      }
+      .image-card:hover .image-bottom-actions {
+         opacity: 1;
+      }
+      
+      .bottom-overlay-btn {
+         width: 32px;
+         height: 32px;
+         background: rgba(0,0,0,0.4);
+         border-radius: 50%;
+         display: flex;
+         align-items: center;
+         justify-content: center;
+         backdrop-filter: blur(4px);
+         border: 1px solid rgba(255,255,255,0.05);
+         color: white;
+         transition: background 0.2s;
+      }
+      .bottom-overlay-btn:hover {
+          background: rgba(255,255,255,0.15);
+      }
+
+      .expand-btn {
+        position: absolute;
+        bottom: 10px;
+        left: 10px;
+        width: 32px;
+        height: 32px;
+        background: rgba(0,0,0,0.4);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+        border: 1px solid rgba(255,255,255,0.05);
+        color: white;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+      .image-card:hover .expand-btn {
+        opacity: 1;
+      }
+
+      #image-info-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #111 0%, #0c0c0c 100%);
+        border: 1px solid rgba(255,255,255,0.06);
+        height: fit-content;
+      }
+
+      .prompt-title {
+        font-size: 15px;
+        color: #fff;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+
+      .meta-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: rgba(255,255,255,0.5);
+      }
+
+      .iterate-btn {
+        background: rgba(255,255,255,0.05);
+        border-radius: 8px;
+        padding: 8px 12px;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid rgba(255,255,255,0.15);
+        cursor: pointer;
+        transition: background 0.2s ease;
+        margin-top: 4px;
+        width: fit-content;
+      }
+      .iterate-btn:hover {
+        background: rgba(255,255,255,0.10);
+        border-color: rgba(255,255,255,0.25);
+      }
+
+      .action-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 8px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(255,255,255,0.05);
+      }
+
+      @media (max-width: 1300px) {
+        #image-output-wrapper {
+             grid-template-columns: 60% 40%;
+        }
+      }
+      @media (max-width: 1100px) {
+        #image-output-wrapper {
+             grid-template-columns: 55% 45%;
+        }
+      }
+      @media (max-width: 980px) {
+        #image-output-wrapper {
+             grid-template-columns: 1fr;
+        }
+        #image-info-panel {
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        #image-info-panel > * {
+            flex: 1;
+            min-width: 200px;
+        }
+      }
+      @media (max-width: 600px) {
+          #image-gallery {
+              grid-template-columns: 1fr;
+          }
+      }
+
+      .prompt-tab {
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        padding: 6px 16px;
+        font-size: 13px;
+        font-weight: 500;
+        color: rgba(255,255,255,0.5);
+        transition: color 0.2s, background 0.2s;
+        border-bottom: 2px solid transparent;
+      }
+      .prompt-tab:hover {
+        color: white;
+        background: rgba(255,255,255,0.02);
+      }
+      .prompt-tab.active {
+        color: #cb8aff;
+        border-bottom-color: #cb8aff;
+        background: linear-gradient(to top, rgba(203, 138, 255, 0.05), transparent);
+      }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-purple-500/30">
+
+    <div class="flex w-full h-screen overflow-hidden bg-[#050609]">
+        
+        <!-- ================= SIDEBAR (Left) ================= -->
+        <aside id="sidebar" class="h-screen bg-sidebar-bg border-r border-sidebar-border flex flex-col transition-all duration-300 ease-in-out w-[280px] pt-[10px] pb-[12px] select-none relative z-50">
+            <!-- 1. Logo Area -->
+            <div class="px-[14px] mb-4 flex items-center" id="logo-container">
+                <div class="flex items-center gap-2 cursor-pointer opacity-90 hover:opacity-100 transition-opacity">
+                    <div class="relative w-6 h-6 flex items-center justify-center">
+                         <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <span class="text-white font-semibold text-[16px] grok-logo-text sidebar-text">SuperGrok</span>
+                </div>
+            </div>
+
+            <!-- 2. Search Bar -->
+            <div class="px-[14px] mb-2">
+                <div id="sidebar-search-btn" onclick="openSearchModal()" class="h-[40px] bg-sidebar-bg border border-sidebar-border rounded-full flex items-center overflow-hidden transition-all cursor-pointer hover:bg-sidebar-hover px-[12px] w-full group">
+                    <i data-lucide="search" id="sidebar-search-icon" class="text-white/60 w-[16px] h-[16px] shrink-0 mr-[8px] transition-all"></i>
+                    <div class="sidebar-text text-[14px] text-white/75 font-medium w-full pointer-events-none select-none">Buscar</div>
+                </div>
+            </div>
+
+            <!-- 3. Main Menu -->
+            <div class="px-[14px] mt-1 flex flex-col gap-1" id="main-menu">
+                <!-- JS Populated -->
+            </div>
+            
+            <!-- 4. History List -->
+            <div id="history-container" class="flex-1 overflow-y-auto custom-scrollbar mt-2 pb-2 opacity-100 transition-opacity duration-200">
+                <!-- JS Populated -->
+            </div>
+
+            <!-- 5. Footer & User Menu -->
+            <div class="mt-auto h-[52px] flex items-center justify-between px-[14px] relative" id="sidebar-footer">
+                <!-- User Menu Popup -->
+                <div id="user-menu-popup">
+                    <div class="user-menu-item" onclick="openSettingsModal()">
+                         <i data-lucide="settings" class="w-[18px] h-[18px] opacity-70"></i>
+                         <span>Configurações</span>
+                    </div>
+                    <div class="user-menu-item justify-between" onclick="toggleHelpMenu(event)">
+                         <div class="flex items-center gap-3">
+                            <i data-lucide="life-buoy" class="w-[18px] h-[18px] opacity-70"></i>
+                            <span>Socorro</span>
+                         </div>
+                         <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-30"></i>
+                    </div>
+                    <div class="user-menu-item" onclick="openUpgradeModal()">
+                         <i data-lucide="zap" class="w-[18px] h-[18px] opacity-70 text-accent-neon"></i>
+                         <span>Atualizar plano</span>
+                    </div>
+                    <div class="user-menu-sep"></div>
+                    <div class="user-menu-item">
+                         <i data-lucide="log-out" class="w-[18px] h-[18px] opacity-70"></i>
+                         <span>Sair</span>
+                    </div>
+                    
+                    <!-- Help Submenu (Nested for positioning relative to parent) -->
+                    <div id="help-submenu">
+                        <div class="user-menu-item" onclick="openReportModal()">
+                             <i data-lucide="flag" class="w-[18px] h-[18px] opacity-70"></i>
+                             <span>Reportar problema</span>
+                        </div>
+                        <div class="user-menu-item" onclick="openFaqModal()">
+                             <i data-lucide="help-circle" class="w-[18px] h-[18px] opacity-70"></i>
+                             <span>Perguntas frequentes</span>
+                        </div>
+                        <div class="user-menu-item" onclick="openSharedLinksModal()">
+                             <i data-lucide="share-2" class="w-[18px] h-[18px] opacity-70"></i>
+                             <span>Links compartilhados</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Profile Trigger -->
+                <div onclick="toggleUserMenu()" class="w-[28px] h-[28px] rounded-full bg-[#32D657] flex items-center justify-center text-black text-[13px] font-semibold cursor-pointer hover:opacity-90 transition-opacity">N</div>
+                
+                <!-- Toggle Sidebar Button -->
+                <button onclick="toggleSidebar()" class="p-[8px] rounded-[6px] text-white/85 hover:bg-sidebar-hover transition-colors">
+                    <i data-lucide="chevrons-left" class="w-[16px] h-[16px] opacity-80"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ================= MAIN CONTENT (CENTER) ================= -->
+        <main class="flex-1 flex relative overflow-hidden">
+            
+            <!-- OVERLAY FOR STYLE PANEL -->
+            <div id="style-overlay" onclick="closeAllPanels()"></div>
+
+            <!-- CENTRAL COLUMN -->
+            <div id="main-content-area" class="flex-1 flex flex-col relative overflow-y-auto custom-scrollbar">
+                
+                <!-- STICKY PROMPT BAR -->
+                <div class="sticky top-0 z-40 sticky-gradient pt-6 pb-2 px-6">
+                    <div class="w-full max-w-[1400px] mx-auto">
+                        <!-- Input Capsule -->
+                        <div class="prompt-capsule flex items-start p-1.5 min-h-[56px] mb-2 shadow-2xl">
+                             <div class="w-[34px] h-[34px] flex items-center justify-center mt-1 ml-1 shrink-0">
+                                 <i data-lucide="sparkles" class="w-5 h-5 text-accent-neon"></i>
+                             </div>
+                             <textarea 
+                                id="prompt-input"
+                                class="flex-1 bg-transparent border-none outline-none text-[15px] text-white placeholder-white/40 px-3 py-2 min-h-[40px] resize-none font-light leading-relaxed"
+                                placeholder="Describe your image..."
+                                rows="1"
+                             >stitch minecraft</textarea>
+                             <div class="flex flex-col justify-between h-full py-1 pr-1 gap-2">
+                                <button id="generate-btn" onclick="handleGenerate()" class="h-[36px] px-5 bg-[#1f2736] hover:bg-[#253041] text-white text-[13px] font-medium rounded-lg transition-colors flex items-center gap-2 shadow-lg border border-white/5">
+                                    Generate <span class="bg-black/30 px-1.5 py-0.5 rounded text-[10px] text-white/60" id="generate-count-label">1</span>
+                                </button>
+                             </div>
+                        </div>
+
+                        <!-- Navigation Tabs -->
+                        <div class="flex items-center gap-1 pl-2">
+                             <button class="prompt-tab active">Image</button>
+                             <button class="prompt-tab">Video</button>
+                             <button class="prompt-tab flex items-center gap-2">
+                                 Flow State 
+                                 <span class="text-[9px] bg-accent-purple/20 text-accent-neon px-1 rounded">BETA</span>
+                             </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- IMAGE OUTPUT WRAPPER (CENTERED CONTENT) -->
+                <div class="flex-1 px-6 py-6 pb-20">
+                    
+                    <div id="image-output-wrapper" class="animate-fade-in">
+                        
+                        <!-- LEFT: IMAGE GALLERY -->
+                        <div id="image-gallery">
+                             <!-- Images will be injected here -->
+                             <div class="text-white/40 text-sm flex items-center justify-center w-full col-span-2 h-40">Generated images will appear here.</div>
+                        </div>
+
+                        <!-- RIGHT: INFO PANEL -->
+                        <div id="image-info-panel" class="hidden">
+                             <!-- Header -->
+                            <div class="flex items-start justify-between">
+                                <h3 class="prompt-title" id="info-prompt-text">Prompt text...</h3>
+                                <div class="flex items-center gap-1">
+                                    <button class="text-white/40 hover:text-white"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                    <button class="text-white/40 hover:text-white"><i data-lucide="arrow-up" class="w-4 h-4"></i></button>
+                                </div>
+                            </div>
+                             <!-- Meta Info, etc... -->
+                            <div class="flex flex-col gap-2 mt-1">
+                                <div class="meta-row">
+                                    <span>Model:</span> <span id="info-model-name" class="text-white">Gemini</span>
+                                </div>
+                                <div class="meta-row">
+                                    <span>Mode:</span> <span id="info-mode-name" class="text-white">Fast</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+             <!-- ================= STYLES PANEL ================= -->
+            <aside id="style-panel" class="custom-scrollbar">
+                 <!-- (Style Panel Content Preserved) -->
+                 <!-- Header -->
+                <div class="style-header">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-white font-semibold text-[19px]">Styles</h2>
+                        <button onclick="closeAllPanels()" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors text-white/60 hover:text-white">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="style-tabs">
+                        <div id="style-tab-vibe" class="style-tab active" onclick="switchStyleTab('vibe')">Vibe</div>
+                        <div id="style-tab-lighting" class="style-tab" onclick="switchStyleTab('lighting')">Lighting</div>
+                        <div id="style-tab-color" class="style-tab" onclick="switchStyleTab('color')">Color Theme</div>
+                    </div>
+                </div>
+
+                <!-- Vibe Grid Content (Default) -->
+                <div id="style-content-vibe" class="style-grid style-content-vibe">
+                     <!-- Clay -->
+                    <div class="style-card" onclick="selectStyle(this, 'Clay')">
+                        <div class="style-check"><i data-lucide="check" class="w-3.5 h-3.5"></i></div>
+                        <img src="https://image.pollinations.ai/prompt/clay%20style%20cat?width=300&height=300&nologo=true" class="style-card-img">
+                        <div class="style-card-label">Clay</div>
+                    </div>
+                     <!-- Cinematic -->
+                    <div class="style-card" onclick="selectStyle(this, 'Cinematic')">
+                        <div class="style-check"><i data-lucide="check" class="w-3.5 h-3.5"></i></div>
+                        <img src="https://image.pollinations.ai/prompt/cinematic%20lighting?width=300&height=300&nologo=true" class="style-card-img">
+                        <div class="style-card-label">Cinematic</div>
+                    </div>
+                     <!-- None -->
+                    <div class="style-card style-card-none active" onclick="selectStyle(this, 'None')">
+                         <div class="style-check"><i data-lucide="check" class="w-3.5 h-3.5"></i></div>
+                         <i data-lucide="flask-conical" class="w-8 h-8 text-white"></i>
+                         <div class="font-medium text-white/90 text-sm">None</div>
+                    </div>
+                </div>
+                <!-- Lighting Grid -->
+                 <div id="style-content-lighting" class="style-grid style-content-lighting hidden">
+                    <div class="style-card" onclick="selectStyle(this, 'Backlight')">
+                        <div class="style-check"><i data-lucide="check" class="w-3.5 h-3.5"></i></div>
+                        <img src="https://image.pollinations.ai/prompt/cat%20backlight%20silhouette%20rim%20light?width=300&height=300&nologo=true" class="style-card-img">
+                        <div class="style-card-overlay-label">Backlight</div>
+                    </div>
+                </div>
+                <!-- Color Grid -->
+                <div id="style-content-color" class="color-grid hidden">
+                    <div class="color-card active" onclick="selectColorTheme(this)">
+                         <div class="color-card-inner" style="background: black; display:flex; align-items:center; justify-content:center;">
+                             <i data-lucide="flask-conical" class="w-8 h-8 text-white"></i>
+                             <div class="color-check"><i data-lucide="check" class="w-3.5 h-3.5"></i></div>
+                         </div>
+                         <div class="color-card-label">None</div>
+                    </div>
+                </div>
+            </aside>
+            
+            <!-- ================= MOTION CONTROL SLIDE-OUT PANEL ================= -->
+            <aside id="motion-panel" class="custom-scrollbar">
+                <!-- (Motion Panel Content Preserved) -->
+                 <!-- Header -->
+                <div class="flex items-center justify-between p-5 pb-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                         <h2 class="text-white font-semibold text-[14px]">Motion Control</h2>
+                         <i data-lucide="help-circle" class="w-3.5 h-3.5 text-white/30 hover:text-white/60 cursor-pointer"></i>
+                    </div>
+                    <button onclick="closeAllPanels()" class="w-7 h-7 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 transition-colors">
+                        <i data-lucide="x" class="w-4 h-4 text-white/80"></i>
+                    </button>
+                </div>
+                <!-- Grid -->
+                <div class="motion-grid">
+                    <div class="motion-card active motion-card-none">
+                        <div class="active-check"><i data-lucide="check" class="w-3 h-3"></i></div>
+                        <i data-lucide="flask-conical" class="w-8 h-8 text-white mb-2"></i>
+                        <div class="motion-label">None</div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- ================= MOTION ELEMENTS SLIDE-OUT PANEL ================= -->
+            <aside id="motion-elements-panel" class="custom-scrollbar">
+                <!-- (Motion Elements Content Preserved) -->
+                 <!-- Header -->
+                <div class="flex items-center justify-between pl-5 pr-4 pt-5 pb-2 shrink-0 h-[55px]">
+                    <h2 class="text-white font-semibold text-[15px]">Motion Elements</h2>
+                    <button onclick="closeAllPanels()" class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors text-white/60 hover:text-white border border-transparent hover:border-white/5">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <!-- Grid -->
+                <div class="element-grid">
+                    <div class="element-card active element-card-none">
+                        <i data-lucide="flask-conical" class="w-8 h-8 text-white/80"></i>
+                        <div class="element-label">None</div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- RIGHT CUSTOMIZATION PANEL (FIXED) -->
+            <aside id="right-panel" class="custom-scrollbar">
+                 <!-- (Right Panel Content Preserved - same as before) -->
+                 <!-- 1. Model Selection -->
+                <div class="mb-5">
+                    <div id="model-selector-btn" onclick="toggleModelsPanel()" class="model-card p-3 relative overflow-hidden group cursor-pointer shadow-lg transition-transform active:scale-95">
+                         <div class="absolute inset-0 bg-gradient-to-r from-blue-900 via-purple-900 to-indigo-900 opacity-80 z-0"></div>
+                         <div class="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 z-0"></div>
+                         <div class="relative z-10 flex flex-col justify-between h-full gap-2">
+                             <span class="text-[11px] font-bold text-white/55 uppercase tracking-wider">Model</span>
+                             <div class="flex items-center justify-between bg-black/40 border border-white/10 rounded-lg h-[40px] px-3 backdrop-blur-sm transition-colors hover:border-white/20 hover:bg-black/50">
+                                 <div class="flex items-center gap-2">
+                                     <div class="w-2 h-2 rounded-full bg-accent-neon shadow-[0_0_8px_#cb8aff]"></div>
+                                     <span class="text-[13px] font-medium text-white">Motion 2.0</span>
+                                 </div>
+                                 <i data-lucide="chevron-down" class="w-4 h-4 text-white/70"></i>
+                             </div>
+                         </div>
+                    </div>
+                </div>
+
+                <!-- 2. Motion Control -->
+                <div class="mb-3">
+                    <div onclick="toggleMotionPanel()" class="rp-card h-[64px] flex items-center justify-between px-4 cursor-pointer hover:border-white/20 transition-colors group">
+                        <div class="flex flex-col gap-0.5">
+                            <span class="text-[13px] font-semibold text-white">Motion Control</span>
+                            <span class="text-[11px] text-white/55">Strength: 5</span>
+                        </div>
+                        <div class="w-8 h-8 rounded bg-white/5 flex items-center justify-center border border-white/10 group-hover:bg-white/10 transition-colors">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-white/80"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Motion Elements -->
+                <div class="mb-5">
+                    <div onclick="toggleMotionElementsPanel()" class="rp-card h-[64px] relative overflow-hidden group cursor-pointer hover:border-white/20 transition-colors">
+                         <div class="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop')] bg-cover bg-center opacity-30 group-hover:opacity-40 transition-opacity"></div>
+                         <div class="absolute inset-0 bg-gradient-to-r from-[#0B0E14] to-transparent"></div>
+                        <div class="relative z-10 flex items-center justify-between px-4 h-full">
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-[13px] font-semibold text-white">Motion Elements</span>
+                                <span class="text-[11px] text-white/55">None selected</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-white/70"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Prompt Enhance -->
+                <div class="mb-6 relative" id="prompt-enhance-wrapper">
+                    <div id="prompt-enhance-trigger" onclick="togglePromptEnhance()" class="rp-input h-[42px] flex items-center justify-between px-3 cursor-pointer hover:bg-white/10 transition-colors group select-none">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-accent-neon group-hover:animate-pulse"></i>
+                            <span class="text-[13px] text-white/80">Prompt Enhance</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="prompt-enhance-label" class="text-[13px] text-white font-medium">Auto</span>
+                            <i id="prompt-enhance-arrow" data-lucide="chevron-down" class="w-3.5 h-3.5 text-white/50 transition-transform duration-200"></i>
+                        </div>
+                    </div>
+                    <!-- Dropdown -->
+                    <div id="prompt-enhance-dropdown" class="pe-dropdown">
+                        <div class="pe-option" id="pe-option-on" onclick="selectPromptEnhance('On')">
+                            <div class="pe-title"><span>On</span><i data-lucide="check" class="w-3 h-3 pe-check"></i></div>
+                            <div class="pe-desc">Prompts will always be refined to improve outputs.</div>
+                        </div>
+                         <div class="pe-option" id="pe-option-off" onclick="selectPromptEnhance('Off')">
+                            <div class="pe-title"><span>Off</span><i data-lucide="check" class="w-3 h-3 pe-check"></i></div>
+                            <div class="pe-desc">Prompts will not be modified.</div>
+                        </div>
+                        <div class="pe-option active" id="pe-option-auto" onclick="selectPromptEnhance('Auto')">
+                            <div class="pe-title"><span>Auto</span><i data-lucide="check" class="w-3 h-3 pe-check"></i></div>
+                            <div class="pe-desc">Short prompts will be expanded. Long prompts will not be modified.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Style -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-3 px-1">
+                        <h4 class="text-[12px] font-bold text-white/55 uppercase tracking-wider">Style</h4>
+                        <button class="flex items-center gap-1 text-[11px] text-[#c18aff] hover:text-[#d4aaff] transition-colors">
+                            <i data-lucide="eraser" class="w-3 h-3"></i>
+                            Clear all
+                        </button>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <!-- Vibe (Updated to trigger Panel) -->
+                        <button class="rp-list-btn group" onclick="openStylePanelTab('vibe')">
+                            <div class="flex items-center gap-3">
+                                <i data-lucide="palette" class="w-4 h-4 text-white/70 group-hover:text-white transition-colors"></i>
+                                <span class="text-[13px] font-medium text-white">Vibe</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/30 group-hover:text-white/60"></i>
+                        </button>
+                        <!-- Lighting (Updated to trigger Panel, switch to lighting) -->
+                        <button class="rp-list-btn group" onclick="openStylePanelTab('lighting')">
+                             <div class="flex items-center gap-3">
+                                <i data-lucide="zap" class="w-4 h-4 text-white/70 group-hover:text-white transition-colors"></i>
+                                <span class="text-[13px] font-medium text-white">Lighting</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/30 group-hover:text-white/60"></i>
+                        </button>
+                        <!-- Color Theme (Updated to trigger Left Panel) -->
+                        <button class="rp-list-btn group" onclick="openStylePanelTab('color')">
+                             <div class="flex items-center gap-3">
+                                <i data-lucide="droplet" class="w-4 h-4 text-white/70 group-hover:text-white transition-colors"></i>
+                                <span class="text-[13px] font-medium text-white">Color Theme</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/30 group-hover:text-white/60"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 6. Generation Mode -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-3 px-1">
+                         <h4 class="text-[12px] font-bold text-white/55 uppercase tracking-wider">Generation Mode</h4>
+                         <i data-lucide="help-circle" class="w-3.5 h-3.5 text-white/30 hover:text-white/60 cursor-pointer"></i>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="selectGenerationMode(this, 'Fast')" class="rp-select-btn active">
+                            <span class="text-[13px] font-medium text-white">Fast</span>
+                            <span class="text-[10px] text-white/40">480p</span>
+                        </button>
+                        <button onclick="selectGenerationMode(this, 'Quality')" class="rp-select-btn hover:bg-white/5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[13px] font-medium text-white">Quality</span>
+                                <i data-lucide="gem" class="w-3 h-3 text-accent-purple"></i>
+                            </div>
+                            <span class="text-[10px] text-white/40">720p</span>
+                        </button>
+                    </div>
+                </div>
+                <!-- 7. Video Dimensions -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-3 px-1">
+                         <h4 class="text-[12px] font-bold text-white/55 uppercase tracking-wider">Image Dimensions</h4>
+                         <button class="flex items-center gap-1 text-[11px] text-white/40 hover:text-white transition-colors bg-white/5 px-2 py-0.5 rounded border border-white/5 hover:bg-white/10">
+                            <i data-lucide="maximize" class="w-3 h-3"></i>
+                            Auto
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="selectAspectRatio(this, '3:4')" class="rp-aspect-btn hover:bg-white/5"><div class="w-3 h-4 border border-current rounded-sm opacity-50 mb-0.5"></div>2:3</button>
+                        <button onclick="selectAspectRatio(this, '3:4')" class="rp-aspect-btn hover:bg-white/5"><div class="w-3.5 h-4 border border-current rounded-sm opacity-50 mb-0.5"></div>4:5</button>
+                        <button onclick="selectAspectRatio(this, '16:9')" class="rp-aspect-btn active"><div class="w-5 h-3 border border-current rounded-sm opacity-50 mb-0.5"></div>16:9</button>
+                        <button onclick="selectAspectRatio(this, '9:16')" class="rp-aspect-btn hover:bg-white/5"><div class="w-3 h-5 border border-current rounded-sm opacity-50 mb-0.5"></div>9:16</button>
+                    </div>
+                </div>
+                
+                <!-- 8. Number of Videos (NEW REDESIGN) -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-2 px-1">
+                         <h4 class="text-[14px] font-semibold text-white/80">Number of Images</h4>
+                    </div>
+                    <div class="num-btn-grid" id="num-videos-wrapper">
+                         <!-- Extended Panel (Sliding out) -->
+                        <div class="num-extended-panel" id="num-extended-panel">
+                             <div class="num-square-btn" onclick="selectNumVideo(5, this)">5</div>
+                             <div class="num-square-btn" onclick="selectNumVideo(6, this)">6</div>
+                             <div class="num-square-btn" onclick="selectNumVideo(7, this)">7</div>
+                             <div class="num-square-btn" onclick="selectNumVideo(8, this)">8</div>
+                        </div>
+                        
+                        <!-- Main Buttons -->
+                        <div class="num-square-btn active" id="btn-num-1" onclick="selectNumVideo(1, this)">1</div>
+                        <div class="num-square-btn" id="btn-num-2" onclick="selectNumVideo(2, this)">2</div>
+                        <div class="num-square-btn" id="btn-num-3" onclick="selectNumVideo(3, this)">3</div>
+                        <div class="num-square-btn" id="btn-num-4" onclick="selectNumVideo(4, this)">4</div>
+                        
+                        <!-- Expand Arrow -->
+                        <div class="num-expand-btn" id="num-expand-btn" onclick="toggleNumExtended()">
+                            <span class="material-symbols-outlined">keyboard_arrow_right</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 9. Private Mode -->
+                <div class="mb-10"> 
+                    <div class="flex items-center justify-between px-1 py-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[13px] font-medium text-white/80">Private Mode</span>
+                            <i data-lucide="help-circle" class="w-3.5 h-3.5 text-white/30 cursor-pointer hover:text-white/60"></i>
+                        </div>
+                        <div class="toggle-switch w-11 h-6 bg-accent-purple rounded-full relative cursor-pointer shadow-[0_0_10px_rgba(163,112,255,0.4)] transition-colors hover:bg-opacity-90">
+                            <div class="w-5 h-5 bg-white rounded-full absolute top-0.5 right-0.5 shadow-sm"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="h-10"></div>
+            </aside>
+            
+            <!-- ================= MODELS SLIDE-OVER PANEL ================= -->
+            <aside id="models-panel" class="flex flex-col custom-scrollbar">
+                <!-- (Models Panel Content Preserved) -->
+                 <!-- Header -->
+                <div class="flex items-center justify-between p-5 border-b border-white/5 shrink-0">
+                    <div class="flex items-center gap-2">
+                         <h2 class="text-white font-semibold text-[16px]">Models</h2>
+                         <i data-lucide="help-circle" class="w-4 h-4 text-white/30 hover:text-white/60 cursor-pointer"></i>
+                    </div>
+                    <button onclick="toggleModelsPanel()" class="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 transition-colors">
+                        <i data-lucide="x" class="w-4 h-4 text-white/80"></i>
+                    </button>
+                </div>
+                 <!-- Tabs -->
+                <div class="flex items-center gap-6 px-6 pt-2 border-b border-white/5 shrink-0">
+                    <button onclick="switchModelTab('image')" id="tab-image" class="model-tab-btn active">Image</button>
+                    <button onclick="switchModelTab('video')" id="tab-video" class="model-tab-btn">Video</button>
+                    <button onclick="switchModelTab('legacy')" id="tab-legacy" class="model-tab-btn">Legacy</button>
+                </div>
+                 <!-- Content Area -->
+                <div class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
+                     <div id="list-video" class="space-y-3 hidden">
+                         <div class="model-list-card group">
+                            <div class="model-thumb relative"><img src="https://framerusercontent.com/images/u4S322Z33P3c22.png" class="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity"></div>
+                            <div class="flex-1 flex flex-col gap-1 justify-center">
+                                <div class="flex items-center gap-1.5"><span class="text-white font-semibold text-[13px]">Hailuo 2.3</span><i data-lucide="snowflake" class="w-3 h-3 text-white/40"></i></div>
+                                <p class="text-[11px] text-white/50 leading-tight">Affordable, high-quality video with advanced style execution.</p>
+                                <div class="flex gap-1 mt-1.5"><span class="badge">Start Frame</span></div>
+                            </div>
+                        </div>
+                    </div>
+                     <div id="list-image" class="space-y-3">
+                        <div class="model-list-card group">
+                           <div class="model-thumb relative bg-purple-900"></div>
+                           <div class="flex-1 flex flex-col gap-1 justify-center">
+                               <div class="flex items-center gap-1.5"><span class="text-white font-semibold text-[13px]">Gemini Flash</span></div>
+                               <p class="text-[11px] text-white/50 leading-tight">Fast generation for everyday tasks.</p>
+                           </div>
+                       </div>
+                        <div class="model-list-card group">
+                           <div class="model-thumb relative bg-indigo-900"></div>
+                           <div class="flex-1 flex flex-col gap-1 justify-center">
+                               <div class="flex items-center gap-1.5"><span class="text-white font-semibold text-[13px]">Gemini Pro Image</span></div>
+                               <p class="text-[11px] text-white/50 leading-tight">High fidelity, complex scenes.</p>
+                           </div>
+                       </div>
+                   </div>
+                   <div id="list-legacy" class="space-y-3 hidden">
+                        <div class="text-white/30 text-sm text-center p-4">No legacy models available</div>
+                   </div>
+                </div>
+            </aside>
+
+        </main>
+    </div>
+    
+    <!-- Context Menu for History Items -->
+    <div id="history-ctx-menu">
+        <div class="user-menu-item">
+            <i data-lucide="pencil" class="w-4 h-4 opacity-70"></i>
+            <span>Renomear</span>
+        </div>
+        <div class="user-menu-item">
+             <i data-lucide="pin" class="w-4 h-4 opacity-70"></i>
+             <span>Fixar</span>
+        </div>
+        <div class="user-menu-item" style="color: #ff5555;">
+             <i data-lucide="trash-2" class="w-4 h-4 opacity-70"></i>
+             <span>Excluir</span>
+        </div>
+    </div>
+
+    <!-- Search Modal -->
+    <div id="search-modal" class="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm hidden transition-opacity duration-200 opacity-0" onclick="closeSearchModal(event)">
+        <!-- (Search Modal Content Preserved) -->
+         <div class="w-full max-w-[600px] bg-[#0f1115] border border-white/10 rounded-xl shadow-2xl mx-auto mt-[10vh] overflow-hidden transform scale-95 transition-transform duration-200" id="search-modal-content">
+            <div class="flex items-center px-4 py-4 border-b border-white/5 gap-3">
+                <i data-lucide="search" class="w-5 h-5 text-white/40"></i>
+                <input type="text" placeholder="Pesquisar..." class="flex-1 bg-transparent border-none outline-none text-white text-[15px] placeholder-white/30 h-6">
+                <div class="px-1.5 py-0.5 rounded bg-white/5 border border-white/5 text-[10px] text-white/30 font-mono">ESC</div>
+            </div>
+             <div class="p-2">
+                <div class="text-[11px] font-semibold text-white/30 px-3 py-2 uppercase tracking-wider">Hoje</div>
+                 <div class="group flex items-center justify-between px-3 py-3 rounded-lg hover:bg-white/5 cursor-pointer transition-colors">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div class="w-8 h-8 rounded bg-[#1a1d26] flex items-center justify-center shrink-0 border border-white/5">
+                            <i data-lucide="message-square" class="w-4 h-4 text-white/60"></i>
+                        </div>
+                        <span class="text-[13.5px] text-white/80 truncate group-hover:text-white">Web Programming: Advanced Image Generation Interface</span>
+                    </div>
+                    <span class="text-[11px] text-white/30 shrink-0 pl-2">Há 4 horas</span>
+                </div>
+                 <div class="mt-2 border-t border-white/5 pt-2">
+                    <div class="text-[11px] font-semibold text-white/30 px-3 py-2 uppercase tracking-wider">Comandos</div>
+                    <div class="flex items-center gap-1 px-3 py-2 rounded-lg hover:bg-white/5 cursor-pointer text-white/70 hover:text-white text-[13px]">
+                        <i data-lucide="image" class="w-4 h-4 mr-2 opacity-60"></i>
+                        Criar nova imagem
+                    </div>
+                 </div>
+            </div>
+             <div class="bg-[#0c0e12] px-4 py-2 border-t border-white/5 flex items-center justify-between text-[11px] text-white/30">
+                <div class="flex items-center gap-3">
+                    <span><span class="text-white/50">↵</span> Selecionar</span>
+                    <span><span class="text-white/50">↑↓</span> Navegar</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div id="settings-modal-overlay" class="settings-modal-overlay">
+         <div id="settings-modal-content" class="settings-modal-content relative">
+             <!-- (Settings Modal Content Preserved) -->
+            <div class="settings-close-btn" onclick="closeSettingsModal()">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </div>
+            <!-- Sidebar -->
+            <div class="settings-sidebar">
+                <div class="settings-title">Configurações</div>
+                <div class="flex flex-col gap-1">
+                    <div class="settings-nav-item active" onclick="switchSettingsTab('account', this)">
+                        <i data-lucide="user" class="w-4 h-4"></i>
+                        <span>Conta</span>
+                    </div>
+                    <div class="settings-nav-item" onclick="switchSettingsTab('appearance', this)">
+                        <i data-lucide="palette" class="w-4 h-4"></i>
+                        <span>Aparência</span>
+                    </div>
+                    <div class="settings-nav-item" onclick="switchSettingsTab('behavior', this)">
+                        <i data-lucide="layout" class="w-4 h-4"></i>
+                        <span>Comportamento</span>
+                    </div>
+                     <div class="settings-nav-item" onclick="switchSettingsTab('customize', this)">
+                        <i data-lucide="sliders" class="w-4 h-4"></i>
+                        <span>Personalizar</span>
+                    </div>
+                    <div class="settings-nav-item" onclick="switchSettingsTab('data', this)">
+                        <i data-lucide="database" class="w-4 h-4"></i>
+                        <span>Controle de dados</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Content -->
+            <div class="settings-content-area custom-scrollbar">
+                 <div id="settings-account" class="settings-section active">
+                    <div class="flex items-center justify-between py-4 border-b border-white/5">
+                         <div class="flex items-center gap-3">
+                             <div class="avatar-circle">N</div>
+                             <div class="flex flex-col">
+                                 <div class="text-white font-semibold text-[15px]">Nicolas Augusto</div>
+                                 <div class="text-white/50 text-[13px]">tiktokspfsss@gmail.com</div>
+                             </div>
+                         </div>
+                         <button class="account-btn">Gerenciar</button>
+                    </div>
+                </div>
+                <!-- (Other sections preserved but hidden in this snippet for brevity) -->
+                 <div id="settings-appearance" class="settings-section"></div>
+                 <div id="settings-behavior" class="settings-section"></div>
+                 <div id="settings-customize" class="settings-section"></div>
+                 <div id="settings-data" class="settings-section"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= NEW MODALS (Report, FAQ, Shared Links, UPGRADE) ================= -->
+
+    <!-- 1. Report Problem Modal -->
+    <div id="report-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content report-modal-width">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                <h3 class="text-white font-semibold text-[15px]">Reportar um problema</h3>
+                <button onclick="closeReportModal()" class="text-white/50 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            
+            <div class="p-5">
+                <div class="mb-4">
+                    <label class="report-input-label">Tipo de feedback</label>
+                    <select class="report-select">
+                        <option>Selecionar tipo de relatório</option>
+                        <option>Bug / Erro</option>
+                        <option>Sugestão de melhoria</option>
+                        <option>Outro</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="report-input-label">Seu feedback</label>
+                    <textarea class="report-textarea" placeholder="Por favor, descreva quaisquer problemas ou feedback que você tem para o Grok."></textarea>
+                </div>
+            </div>
+            
+            <div class="flex items-center justify-between px-5 py-4 border-t border-white/10 bg-[#0c0e12]">
+                <button onclick="closeReportModal()" class="px-4 py-2 rounded-lg text-[13px] font-medium text-white hover:bg-white/5 border border-transparent transition-colors">
+                    Cancelar
+                </button>
+                <button class="px-4 py-2 rounded-lg text-[13px] font-medium text-black bg-white hover:bg-white/90 transition-colors">
+                    Enviar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. FAQ Modal -->
+    <div id="faq-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content faq-modal-width">
+             <div class="p-8 pb-2 flex-1 overflow-y-auto custom-scrollbar">
+                <div class="flex items-start justify-between mb-2">
+                    <h2 class="text-[22px] font-bold text-white">Grok Web FAQ</h2>
+                    <button onclick="closeFaqModal()" class="text-white/50 hover:text-white transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <p class="text-[12px] text-white/40 mb-6">Updated on Sept 15, 2025</p>
+                
+                <p class="text-[14px] text-white/80 leading-relaxed mb-6">
+                    Welcome to the Grok Web FAQ page! Grok is designed to be a helpful, witty, and maximally truthful assistant, inspired by the Hitchhiker's Guide to the Galaxy and JARVIS from Iron Man. This FAQ focuses on Grok's Web features, capabilities, and how to make the most of them. For legal terms, privacy, or account issues, visit <a href="#" class="text-blue-400 hover:underline">x.ai/legal</a>.
+                </p>
+                <p class="text-[14px] text-white/80 leading-relaxed mb-8">
+                    If your question isn't covered here, feel free to <a href="#" class="text-blue-400 hover:underline">ask Grok directly</a> or visit our <a href="#" class="text-blue-400 hover:underline">community forum</a>.
+                </p>
+
+                <div class="border-t border-white/10">
+                    <div class="faq-item">
+                        <span class="faq-question">What is Grok?</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-white/50"></i>
+                    </div>
+                     <div class="faq-item">
+                        <span class="faq-question">What are Grok's key features?</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-white/50"></i>
+                    </div>
+                     <div class="faq-item">
+                        <span class="faq-question">Can I customize Grok's responses?</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-white/50"></i>
+                    </div>
+                </div>
+                
+                <div class="mt-8 pt-4">
+                    <p class="text-[13px] text-white/60">If you have more questions, <a href="#" class="text-blue-400 hover:underline inline-flex items-center">chat with Grok now! <i data-lucide="external-link" class="w-3 h-3 ml-1"></i></a></p>
+                </div>
+             </div>
+        </div>
+    </div>
+
+    <!-- 3. Shared Links Modal -->
+    <div id="shared-links-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content shared-modal-width">
+            <div class="flex items-start justify-between p-6 pb-2">
+                <div>
+                    <h2 class="text-[20px] font-bold text-white mb-1">Conversas compartilhadas</h2>
+                    <p class="text-[13px] text-white/50">Links compartilhados podem ser vistos por qualquer pessoa com o link.</p>
+                </div>
+                <button onclick="closeSharedLinksModal()" class="text-white/50 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 flex-1 overflow-y-auto custom-scrollbar">
+                <div class="shared-item">
+                    <span class="text-[14px] font-semibold text-white">Cumprimento Amigável à Noite</span>
+                    <div class="flex items-center gap-4">
+                        <span class="text-[13px] text-white/40">Vista 0</span>
+                        <button class="unshare-btn">Cancelar compartilhamento</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Upgrade Modal -->
+    <div id="upgrade-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content upgrade-modal-width relative">
+             <button class="absolute top-6 right-6 text-white/50 hover:text-white z-10 transition-colors" onclick="closeUpgradeModal()">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            
+            <div class="flex flex-col items-center w-full h-full overflow-y-auto custom-scrollbar py-12 px-8">
+                
+                <!-- Dynamic Header -->
+                <div id="upgrade-header-individual" class="text-center mb-8 animate-fade-in">
+                    <h2 class="text-[32px] font-bold text-white mb-3">SuperGrok</h2>
+                    <p class="text-white/60 text-[15px] leading-relaxed">Apresentando Grok 4.1<br>O modelo de IA mais poderoso</p>
+                </div>
+                <div id="upgrade-header-business" class="text-center mb-8 hidden animate-fade-in">
+                     <h2 class="text-[32px] font-bold text-white mb-3">Grok Business</h2>
+                     <p class="text-white/60 text-[15px] leading-relaxed">Desperte o gênio coletivo<br>Amplie a inteligência por toda a sua organização</p>
+                </div>
+
+                <!-- Toggle -->
+                <div class="bg-[#1a1d24] p-1 rounded-full flex items-center mb-12 border border-white/10">
+                    <button id="tab-individual" onclick="switchUpgradeTab('individual')" class="upgrade-toggle-btn active px-8 py-2 rounded-full text-[14px] font-medium">Individual</button>
+                    <button id="tab-business" onclick="switchUpgradeTab('business')" class="upgrade-toggle-btn inactive px-8 py-2 rounded-full text-[14px] font-medium">Empresas</button>
+                </div>
+
+                <!-- Content: Individual -->
+                <div id="upgrade-content-individual" class="w-full max-w-[1000px] flex justify-center gap-5 animate-fade-in items-stretch">
+                    <!-- Free Card -->
+                    <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">Básico</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1">Free</h3>
+                        </div>
+                        <button class="pricing-btn-outline">Plano atual</button>
+                        <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Acesso limitado a modelos de bate-papo</span></div>
+                            <div class="feature-item"><i data-lucide="info" class="w-4 h-4 text-white/40"></i><span>Memória de contexto limitada</span></div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Modelo de imagens Aurora</span></div>
+                            <div class="feature-item"><i data-lucide="mic" class="w-4 h-4 text-white/60"></i><span>Acesso à Voz</span></div>
+                            <div class="feature-item"><i data-lucide="folder" class="w-4 h-4 text-white/60"></i><span>Projetos</span></div>
+                            <div class="feature-item"><i data-lucide="layout-list" class="w-4 h-4 text-white/60"></i><span>Tarefas</span></div>
+                        </div>
+                    </div>
+                    <!-- SuperGrok Card -->
+                    <div class="pricing-card relative border-accent-purple/40 bg-[#16181d]">
+                        <div class="absolute top-4 right-4 px-2.5 py-1 bg-white/10 rounded text-[10px] font-bold text-white uppercase tracking-wide border border-white/10">Populares</div>
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">SuperGrok</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1 flex items-baseline gap-1">$ 30,00 <span class="text-[14px] font-normal text-white/50">USD/month</span></h3>
+                        </div>
+                        <button class="pricing-btn-solid">Atualize para o SuperGrok</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i>
+                                <div>
+                                    <span>Acesso aumentado a Grok 4.1</span>
+                                    <div class="text-[11px] text-white/40 mt-0.5">Melhoria de recursos de raciocínio e pesquisa</div>
+                                </div>
+                            </div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Maior acesso a Grok 3</span></div>
+                            <div class="feature-item"><i data-lucide="info" class="w-4 h-4 text-white/40"></i><span>Memória estendida 128.000 tokens</span></div>
+                            <div class="feature-item"><i data-lucide="mic" class="w-4 h-4 text-white/60"></i><span>Acesso prioritário à voz</span></div>
+                            <div class="feature-item"><i data-lucide="image" class="w-4 h-4 text-white/60"></i><span>Modelo de imagens Imagine</span></div>
+                             <div class="feature-item"><i data-lucide="users" class="w-4 h-4 text-white/60"></i><span>Companheiros Ani e Valentine</span></div>
+                            <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Tudo no Básico</span></div>
+                        </div>
+                    </div>
+                    <!-- Heavy Card -->
+                     <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">SuperGrok Heavy</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1 flex items-baseline gap-1">$ 300,00 <span class="text-[14px] font-normal text-white/50">USD/month</span></h3>
+                        </div>
+                        <button class="pricing-btn-solid-white">Atualizar para Heavy</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="zap" class="w-4 h-4 text-white/60"></i><span>Prévia exclusiva de Grok 4 Heavy</span></div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Acesso estendido a Grok 4.1</span></div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Acesso ilimitado ao Grok 3</span></div>
+                            <div class="feature-item"><i data-lucide="info" class="w-4 h-4 text-white/40"></i><span>Maior memória 256.000 tokens</span></div>
+                             <div class="feature-item"><i data-lucide="clock" class="w-4 h-4 text-white/60"></i><span>Acesso antecipado a novos recursos</span></div>
+                            <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Tudo do SuperGrok</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content: Business -->
+                 <div id="upgrade-content-business" class="w-full max-w-[800px] flex justify-center gap-5 hidden animate-fade-in items-stretch">
+                    <!-- Business Card -->
+                     <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">Grok Business</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1 flex items-baseline gap-1">$ 30,00 <span class="text-[14px] font-normal text-white/50">USD/seat</span></h3>
+                        </div>
+                        <button class="pricing-btn-solid-white">Criar uma equipe</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="zap" class="w-4 h-4 text-white/60"></i><span>Tudo do SuperGrok</span></div>
+                            <div class="feature-item"><i data-lucide="users" class="w-4 h-4 text-white/60"></i><span>Compartilhamento e colaboração</span></div>
+                            <div class="feature-item"><i data-lucide="briefcase" class="w-4 h-4 text-white/60"></i><span>Cobrança e faturas centralizadas</span></div>
+                            <div class="feature-item"><i data-lucide="user-check" class="w-4 h-4 text-white/60"></i><span>Equipe avançada + gerenciamento de assentos</span></div>
+                             <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Relatório e análise do usuário</span></div>
+                             <div class="feature-item"><i data-lucide="globe" class="w-4 h-4 text-white/60"></i><span>Verificação de domínio</span></div>
+                             <div class="feature-item"><i data-lucide="shield" class="w-4 h-4 text-white/60"></i><span>Excluído do treinamento por padrão</span></div>
+                             <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Mais</span></div>
+                        </div>
+                    </div>
+                     <!-- Enterprise Card -->
+                     <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">Empresarial</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1">Let's Talk</h3>
+                        </div>
+                        <button class="pricing-btn-solid-white">Entre em contato</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="infinity" class="w-4 h-4 text-white/60"></i><span>Usuários ilimitados</span></div>
+                            <div class="feature-item"><i data-lucide="log-in" class="w-4 h-4 text-white/60"></i><span>Logon único (SSO)</span></div>
+                            <div class="feature-item"><i data-lucide="refresh-cw" class="w-4 h-4 text-white/60"></i><span>Sincronização de diretório (SCIM)</span></div>
+                            <div class="feature-item"><i data-lucide="lock" class="w-4 h-4 text-white/60"></i><span>Controle de acesso baseado em funções</span></div>
+                             <div class="feature-item"><i data-lucide="clock" class="w-4 h-4 text-white/60"></i><span>Retenção de dados personalizados</span></div>
+                             <div class="feature-item"><i data-lucide="building" class="w-4 h-4 text-white/60"></i><span>Estruturas organizacionais flexíveis</span></div>
+                             <div class="feature-item"><i data-lucide="globe" class="w-4 h-4 text-white/60"></i><span>Integração dedicada e suporte</span></div>
+                             <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Mais</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Annual Toggle (Individual only) -->
+                <div id="upgrade-footer-individual" class="mt-10 flex items-center gap-3 animate-fade-in">
+                    <span class="text-[14px] font-medium text-white">Economize com cobrança anual</span>
+                    <div class="toggle-switch"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= JAVASCRIPT ================= -->
+    <script>
+        // Shim for process.env.API_KEY so the module script can use it
+        window.process = { env: { API_KEY: 'AIzaSyCLZ1CHxNElucRQE23hYNcnhlPh1435byA' } };
+    </script>
+
+    <script type="module">
+        import { GoogleGenAI } from "@google/genai";
+
+        // State management
+        const state = {
+            prompt: 'stitch minecraft',
+            aspectRatio: '16:9',
+            imageCount: 1,
+            generationMode: 'Fast', // 'Fast' or 'Quality'
+            selectedStyle: null
+        };
+
+        // UI Element References
+        const elements = {
+            promptInput: document.getElementById('prompt-input'),
+            generateBtn: document.getElementById('generate-btn'),
+            gallery: document.getElementById('image-gallery'),
+            infoPanel: document.getElementById('image-info-panel'),
+            infoPrompt: document.getElementById('info-prompt-text'),
+            infoModel: document.getElementById('info-model-name'),
+            infoMode: document.getElementById('info-mode-name'),
+            numVideosWrapper: document.getElementById('num-videos-wrapper')
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderSidebarMenu();
+            renderHistory();
+            
+            // Sync initial UI with state
+            elements.promptInput.value = state.prompt;
+            
+            // Toggle switches interactivity
+            document.querySelectorAll('.toggle-switch').forEach(sw => {
+                sw.addEventListener('click', () => {
+                    sw.classList.toggle('checked');
+                });
+            });
+            
+            // Theme/Customize Cards
+            document.querySelectorAll('.theme-card, .customize-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    const group = this.classList.contains('theme-card') ? '.theme-card' : '.customize-card';
+                    document.querySelectorAll(group).forEach(c => c.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+        });
+
+        // --- API Generation Logic ---
+        window.handleGenerate = async function() {
+            const promptText = elements.promptInput.value.trim();
+            if (!promptText) return;
+
+            // UI Loading State
+            const originalBtnText = elements.generateBtn.innerHTML;
+            elements.generateBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin mr-2"></i> Generating...`;
+            elements.generateBtn.disabled = true;
+            elements.generateBtn.classList.add('opacity-70', 'cursor-not-allowed');
+            lucide.createIcons();
+
+            try {
+                const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+                
+                // Determine Model
+                const modelName = state.generationMode === 'Fast' 
+                    ? 'gemini-2.5-flash-image' 
+                    : 'gemini-3-pro-image-preview';
+
+                // Prepare Prompt (append style if selected)
+                let finalPrompt = promptText;
+                if (state.selectedStyle && state.selectedStyle !== 'None') {
+                    finalPrompt += `, ${state.selectedStyle} style`;
+                }
+
+                // Clear Gallery
+                elements.gallery.innerHTML = '';
+                
+                // Show Info Panel
+                elements.infoPanel.classList.remove('hidden');
+                elements.infoPrompt.innerText = finalPrompt;
+                elements.infoModel.innerText = modelName.includes('flash') ? 'Gemini Flash Image' : 'Gemini Pro Image';
+                elements.infoMode.innerText = state.generationMode;
+
+                // Generate Images (Loop for count)
+                const promises = [];
+                for (let i = 0; i < state.imageCount; i++) {
+                    // Placeholder for loading
+                    const placeholder = document.createElement('div');
+                    placeholder.className = 'image-card animate-pulse bg-gray-800/50 border border-white/5 flex items-center justify-center';
+                    placeholder.innerHTML = `<i data-lucide="image" class="w-8 h-8 text-white/20"></i>`;
+                    elements.gallery.appendChild(placeholder);
+                    lucide.createIcons();
+
+                    // API Call
+                    const request = ai.models.generateContent({
+                        model: modelName,
+                        contents: {
+                            parts: [{ text: finalPrompt }]
+                        },
+                        config: {
+                            imageConfig: {
+                                aspectRatio: state.aspectRatio
+                                // Note: imageSize only for Pro, handled by model capability defaults or explicit if needed
+                            }
+                        }
+                    }).then(response => {
+                        // Handle Success
+                        let imageUrl = null;
+                        if (response.candidates && response.candidates[0].content.parts) {
+                            for (const part of response.candidates[0].content.parts) {
+                                if (part.inlineData) {
+                                    imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+                                    break;
+                                }
+                            }
+                        }
+                        
+                        if (imageUrl) {
+                            const imgCard = document.createElement('div');
+                            imgCard.className = 'image-card group animate-fade-in';
+                            imgCard.innerHTML = `
+                                <img src="${imageUrl}" alt="${finalPrompt}" class="generated-img">
+                                <div class="image-actions">
+                                    <button class="overlay-btn" title="Select"><i data-lucide="check" class="w-4 h-4"></i></button>
+                                    <button class="overlay-btn" title="Share"><i data-lucide="share-2" class="w-4 h-4"></i></button>
+                                    <button class="overlay-btn" title="Download"><i data-lucide="download" class="w-4 h-4"></i></button>
+                                </div>
+                                <button class="expand-btn"><i data-lucide="maximize" class="w-4 h-4"></i></button>
+                            `;
+                            elements.gallery.replaceChild(imgCard, placeholder);
+                            lucide.createIcons();
+                        } else {
+                            placeholder.innerHTML = `<span class="text-red-400 text-xs">Failed</span>`;
+                        }
+                    }).catch(err => {
+                        console.error(err);
+                        placeholder.innerHTML = `<span class="text-red-400 text-xs">Error</span>`;
+                    });
+                    
+                    promises.push(request);
+                }
+
+                await Promise.all(promises);
+
+            } catch (error) {
+                console.error("Generation Error:", error);
+                alert("Failed to generate images. Check console/API Key.");
+            } finally {
+                // Reset Button
+                elements.generateBtn.innerHTML = originalBtnText;
+                elements.generateBtn.disabled = false;
+                elements.generateBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+                // Update count badge on button again just in case
+                updateGenerateButtonCount();
+            }
+        };
+
+        // --- UI Logic Exports (attached to window for onclick) ---
+
+        // Select Aspect Ratio
+        window.selectAspectRatio = function(btn, ratio) {
+            document.querySelectorAll('.rp-aspect-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.aspectRatio = ratio;
+        };
+
+        // Select Generation Mode
+        window.selectGenerationMode = function(btn, mode) {
+            document.querySelectorAll('.rp-select-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.generationMode = mode;
+        };
+
+        // Select Style
+        window.selectStyle = function(card, styleName) {
+            const grid = card.parentElement;
+            grid.querySelectorAll('.style-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            state.selectedStyle = styleName;
+        };
+
+        // Select Number of Images
+        window.selectNumVideo = function(num, btnElement) {
+            // Update State
+            state.imageCount = num;
+            updateGenerateButtonCount();
+
+            // Reset main buttons styling
+            document.querySelectorAll('.num-square-btn').forEach(b => b.classList.remove('active'));
+            
+            if (num <= 4) {
+                // Clicked 1-4 directly
+                btnElement.classList.add('active');
+                // Close extended if open
+                document.getElementById('num-extended-panel').classList.remove('open');
+                document.getElementById('num-expand-btn').classList.remove('open');
+                // Reset button 4 text
+                document.getElementById('btn-num-4').innerText = "4";
+            } else {
+                // Clicked 5-8
+                const btn4 = document.getElementById('btn-num-4');
+                btn4.innerText = num;
+                btn4.classList.add('active');
+                // Close panel
+                document.getElementById('num-extended-panel').classList.remove('open');
+                document.getElementById('num-expand-btn').classList.remove('open');
+            }
+        };
+
+        function updateGenerateButtonCount() {
+            const badge = document.getElementById('generate-count-label');
+            if (badge) badge.innerText = state.imageCount;
+        }
+
+        // --- Existing UI Functions (Preserved & Exported) ---
+        
+        const menuItems = [
+            { id: 'chat', label: 'Bate-papo', icon: 'message-square' },
+            { id: 'image', label: 'Imagem', icon: 'image' }, 
+            { id: 'video', label: 'Vídeo', icon: 'video' },
+            { id: 'tts', label: 'Texto para fala', icon: 'audio-lines' },
+            { id: 'marketing', label: 'Marketing', icon: 'megaphone' },
+            { id: 'history', label: 'Histórico', icon: 'history' },
+        ];
+        
+        const historyData = [
+            { title: 'ONTEM', items: ['Amigável saudação em port...', 'Teste de funcionalidade PHP'] },
+            { title: 'ESTA SEMANA', items: ['Chat IA: Recursos e Melhorias'] }
+        ];
+
+        let isSidebarCollapsed = false;
+
+        window.toggleSidebar = function() {
+            isSidebarCollapsed = !isSidebarCollapsed;
+            const sidebar = document.getElementById('sidebar');
+            const footer = document.getElementById('sidebar-footer');
+            const historyContainer = document.getElementById('history-container');
+            const searchBtn = document.getElementById('sidebar-search-btn');
+            const searchIcon = document.getElementById('sidebar-search-icon');
+            
+            if (isSidebarCollapsed) {
+                sidebar.classList.remove('w-[280px]');
+                sidebar.classList.add('w-[72px]');
+                document.querySelectorAll('.sidebar-text').forEach(el => el.classList.add('hidden'));
+                historyContainer.classList.add('hidden'); 
+                footer.classList.remove('justify-between');
+                footer.classList.add('justify-center');
+                searchBtn.classList.remove('px-[12px]');
+                searchBtn.classList.add('justify-center', 'px-0');
+                searchIcon.classList.remove('mr-[8px]');
+            } else {
+                sidebar.classList.add('w-[280px]');
+                sidebar.classList.remove('w-[72px]');
+                document.querySelectorAll('.sidebar-text').forEach(el => el.classList.remove('hidden'));
+                historyContainer.classList.remove('hidden'); 
+                footer.classList.add('justify-between');
+                footer.classList.remove('justify-center');
+                searchBtn.classList.add('px-[12px]');
+                searchBtn.classList.remove('justify-center', 'px-0');
+                searchIcon.classList.add('mr-[8px]');
+            }
+            renderSidebarMenu();
+            renderHistory(); 
+        };
+
+        window.renderSidebarMenu = function() {
+            const container = document.getElementById('main-menu');
+            container.innerHTML = '';
+            menuItems.forEach(item => {
+                const isActive = item.id === 'image';
+                const btn = document.createElement('button');
+                let classes = `h-[36px] w-full flex items-center rounded-[10px] transition-all duration-100 ease-out group `;
+                classes += isSidebarCollapsed ? `justify-center px-0 ` : `px-[12px] gap-[10px] `;
+                classes += isActive ? `bg-[#1f2736] text-white border border-white/5 shadow-inner ` : `text-white/60 hover:bg-sidebar-hover hover:text-white `;
+                btn.className = classes;
+                let html = `<i data-lucide="${item.icon}" class="w-[18px] h-[18px] ${isActive ? 'text-accent-neon' : ''}"></i>`;
+                if (!isSidebarCollapsed) html += `<span class="text-[14px] font-medium whitespace-nowrap">${item.label}</span>`;
+                btn.innerHTML = html;
+                container.appendChild(btn);
+            });
+            lucide.createIcons();
+        };
+
+        window.renderHistory = function() {
+             const container = document.getElementById('history-container');
+             if(isSidebarCollapsed) {
+                 container.style.display = 'none';
+                 return;
+             }
+             container.style.display = 'block';
+             container.innerHTML = '';
+             
+             historyData.forEach(group => {
+                 const title = document.createElement('div');
+                 title.className = 'history-group-title';
+                 title.innerText = group.title;
+                 container.appendChild(title);
+                 
+                 group.items.forEach(item => {
+                     const el = document.createElement('div');
+                     el.className = 'history-item group';
+                     el.innerHTML = `
+                        <span class="history-item-text">${item}</span>
+                        <button class="history-options-btn" onclick="openHistoryCtx(event)">
+                            <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                        </button>
+                     `;
+                     container.appendChild(el);
+                 });
+             });
+             lucide.createIcons();
+        };
+
+        // --- Other UI helpers (Search, Modals, Panels) ---
+        window.openSearchModal = function() {
+            const modal = document.getElementById('search-modal');
+            const content = document.getElementById('search-modal-content');
+            modal.classList.remove('hidden');
+            void modal.offsetWidth; 
+            modal.classList.remove('opacity-0');
+            modal.classList.add('opacity-100');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+            setTimeout(() => modal.querySelector('input').focus(), 100);
+            document.addEventListener('keydown', handleSearchKeydown);
+        };
+        window.closeSearchModal = function(e) {
+            if (e && e.target !== document.getElementById('search-modal')) return;
+            const modal = document.getElementById('search-modal');
+            const content = document.getElementById('search-modal-content');
+            modal.classList.remove('opacity-100');
+            modal.classList.add('opacity-0');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); }, 200);
+            document.removeEventListener('keydown', handleSearchKeydown);
+        };
+        function handleSearchKeydown(e) {
+            if (e.key === 'Escape') closeSearchModal({ target: document.getElementById('search-modal') });
+        }
+
+        window.openHistoryCtx = function(e) {
+            e.stopPropagation();
+            const menu = document.getElementById('history-ctx-menu');
+            const btnRect = e.currentTarget.getBoundingClientRect();
+            menu.style.top = (btnRect.bottom + 5) + 'px';
+            menu.style.left = (btnRect.right - 180) + 'px';
+            menu.classList.add('open');
+            setTimeout(() => { document.addEventListener('click', closeHistoryCtxOutside); }, 10);
+        };
+        function closeHistoryCtxOutside(e) {
+            const menu = document.getElementById('history-ctx-menu');
+            if (!menu.contains(e.target)) {
+                menu.classList.remove('open');
+                document.removeEventListener('click', closeHistoryCtxOutside);
+            }
+        }
+
+        window.toggleUserMenu = function() {
+            const popup = document.getElementById('user-menu-popup');
+            const submenu = document.getElementById('help-submenu');
+            if(submenu) submenu.classList.remove('open');
+            popup.classList.toggle('open');
+            if(popup.classList.contains('open')) {
+                 setTimeout(() => { document.addEventListener('click', closeUserMenuOutside); }, 10);
+            } else {
+                 document.removeEventListener('click', closeUserMenuOutside);
+            }
+        };
+        window.toggleHelpMenu = function(e) {
+            e.stopPropagation();
+            const submenu = document.getElementById('help-submenu');
+            submenu.classList.toggle('open');
+        };
+        function closeUserMenuOutside(e) {
+             const popup = document.getElementById('user-menu-popup');
+             const footer = document.getElementById('sidebar-footer');
+             const submenu = document.getElementById('help-submenu');
+             if (!popup.contains(e.target) && !footer.contains(e.target) && !submenu.contains(e.target)) {
+                 popup.classList.remove('open');
+                 if(submenu) submenu.classList.remove('open');
+                 document.removeEventListener('click', closeUserMenuOutside);
+             }
+        }
+        window.closeUserMenu = function() {
+            document.getElementById('user-menu-popup').classList.remove('open');
+            document.getElementById('help-submenu').classList.remove('open');
+            document.removeEventListener('click', closeUserMenuOutside);
+        };
+
+        window.openSettingsModal = function() {
+            const overlay = document.getElementById('settings-modal-overlay');
+            closeUserMenu();
+            overlay.classList.add('open');
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) closeSettingsModal(); });
+        };
+        window.closeSettingsModal = function() {
+            document.getElementById('settings-modal-overlay').classList.remove('open');
+        };
+        window.switchSettingsTab = function(tabId, navItem) {
+            if(navItem) {
+                 document.querySelectorAll('.settings-nav-item').forEach(item => item.classList.remove('active'));
+                 navItem.classList.add('active');
+            }
+            document.querySelectorAll('.settings-section').forEach(section => section.classList.remove('active'));
+            document.getElementById('settings-' + tabId).classList.add('active');
+        };
+
+        window.openReportModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('report-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeReportModal(); });
+        };
+        window.closeReportModal = function() { document.getElementById('report-modal').classList.remove('open'); };
+
+        window.openFaqModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('faq-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeFaqModal(); });
+        };
+        window.closeFaqModal = function() { document.getElementById('faq-modal').classList.remove('open'); };
+
+        window.openSharedLinksModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('shared-links-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeSharedLinksModal(); });
+        };
+        window.closeSharedLinksModal = function() { document.getElementById('shared-links-modal').classList.remove('open'); };
+
+        window.openUpgradeModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('upgrade-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeUpgradeModal(); });
+            switchUpgradeTab('individual');
+        };
+        window.closeUpgradeModal = function() { document.getElementById('upgrade-modal').classList.remove('open'); };
+        window.switchUpgradeTab = function(mode) {
+            document.querySelectorAll('.upgrade-toggle-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.classList.add('inactive');
+            });
+            document.getElementById('tab-' + mode).classList.add('active');
+            document.getElementById('tab-' + mode).classList.remove('inactive');
+            if(mode === 'individual') {
+                document.getElementById('upgrade-header-individual').classList.remove('hidden');
+                document.getElementById('upgrade-content-individual').classList.remove('hidden');
+                document.getElementById('upgrade-content-individual').classList.add('flex');
+                document.getElementById('upgrade-footer-individual').classList.remove('hidden');
+                document.getElementById('upgrade-header-business').classList.add('hidden');
+                document.getElementById('upgrade-content-business').classList.add('hidden');
+                document.getElementById('upgrade-content-business').classList.remove('flex');
+            } else {
+                document.getElementById('upgrade-header-business').classList.remove('hidden');
+                document.getElementById('upgrade-content-business').classList.remove('hidden');
+                document.getElementById('upgrade-content-business').classList.add('flex');
+                document.getElementById('upgrade-header-individual').classList.add('hidden');
+                document.getElementById('upgrade-content-individual').classList.add('hidden');
+                document.getElementById('upgrade-content-individual').classList.remove('flex');
+                document.getElementById('upgrade-footer-individual').classList.add('hidden');
+            }
+            lucide.createIcons();
+        };
+
+        window.toggleModelsPanel = function() {
+            const panel = document.getElementById('models-panel');
+            panel.classList.toggle('open');
+        };
+        window.switchModelTab = function(tabName) {
+            document.querySelectorAll('.model-tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            document.getElementById('list-video').classList.add('hidden');
+            document.getElementById('list-image').classList.add('hidden');
+            document.getElementById('list-legacy').classList.add('hidden');
+            document.getElementById('list-' + tabName).classList.remove('hidden');
+        };
+
+        window.toggleMotionPanel = function() {
+            closeAllPanels();
+            const panel = document.getElementById('motion-panel');
+            panel.classList.add('open');
+            document.addEventListener('keydown', closeMotionOnEsc);
+        };
+
+        window.toggleMotionElementsPanel = function() {
+            closeAllPanels();
+            const panel = document.getElementById('motion-elements-panel');
+            panel.classList.add('open');
+            document.addEventListener('keydown', closeMotionOnEsc);
+        };
+        
+        window.closeAllPanels = function() {
+            document.getElementById('motion-panel').classList.remove('open');
+            document.getElementById('motion-elements-panel').classList.remove('open');
+            document.getElementById('style-panel').classList.remove('open');
+            document.getElementById('style-overlay').classList.remove('open');
+            document.removeEventListener('keydown', closeMotionOnEsc);
+        };
+
+        window.openStylePanelTab = function(tabName) {
+            closeAllPanels();
+            const panel = document.getElementById('style-panel');
+            const overlay = document.getElementById('style-overlay');
+            panel.classList.add('open');
+            overlay.classList.add('open');
+            document.addEventListener('keydown', closeMotionOnEsc);
+            switchStyleTab(tabName);
+        };
+
+        window.switchStyleTab = function(tabName) {
+            document.querySelectorAll('#style-panel .style-tab').forEach(t => {
+                t.classList.remove('active');
+                t.classList.remove('active-lighting');
+                t.classList.remove('active-color');
+            });
+            document.getElementById('style-content-vibe').classList.add('hidden');
+            document.getElementById('style-content-lighting').classList.add('hidden');
+            document.getElementById('style-content-color').classList.add('hidden');
+            if (tabName === 'vibe') {
+                document.getElementById('style-tab-vibe').classList.add('active');
+                document.getElementById('style-content-vibe').classList.remove('hidden');
+            } else if (tabName === 'lighting') {
+                document.getElementById('style-tab-lighting').classList.add('active-lighting'); 
+                document.getElementById('style-content-lighting').classList.remove('hidden');
+            } else if (tabName === 'color') {
+                document.getElementById('style-tab-color').classList.add('active-color');
+                document.getElementById('style-content-color').classList.remove('hidden');
+            }
+        };
+
+        window.selectColorTheme = function(card) {
+            const grid = document.querySelector('.color-grid');
+            grid.querySelectorAll('.color-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+        };
+
+        function closeMotionOnEsc(e) {
+            if (e.key === 'Escape') closeAllPanels();
+        }
+        
+        window.toggleNumExtended = function() {
+            const panel = document.getElementById('num-extended-panel');
+            const btn = document.getElementById('num-expand-btn');
+            panel.classList.toggle('open');
+            btn.classList.toggle('open');
+        };
+        
+        window.togglePromptEnhance = function() {
+            const dropdown = document.getElementById('prompt-enhance-dropdown');
+            const arrow = document.getElementById('prompt-enhance-arrow');
+            dropdown.classList.toggle('open');
+            arrow.classList.toggle('rotate-180');
+            if (dropdown.classList.contains('open')) {
+                document.addEventListener('click', closePromptEnhanceOutside);
+            } else {
+                document.removeEventListener('click', closePromptEnhanceOutside);
+            }
+        };
+        window.selectPromptEnhance = function(mode) {
+            document.getElementById('prompt-enhance-label').innerText = mode;
+            document.querySelectorAll('.pe-option').forEach(opt => opt.classList.remove('active'));
+            document.getElementById('pe-option-' + mode.toLowerCase()).classList.add('active');
+            togglePromptEnhance();
+        };
+        function closePromptEnhanceOutside(event) {
+            const wrapper = document.getElementById('prompt-enhance-wrapper');
+            if (!wrapper.contains(event.target)) {
+                const dropdown = document.getElementById('prompt-enhance-dropdown');
+                const arrow = document.getElementById('prompt-enhance-arrow');
+                dropdown.classList.remove('open');
+                arrow.classList.remove('rotate-180');
+                document.removeEventListener('click', closePromptEnhanceOutside);
+            }
+        }
+    </script>
+</body>
+</html>

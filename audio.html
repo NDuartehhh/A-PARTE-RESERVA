@@ -1,0 +1,2190 @@
+<?php
+// Exemplo de uso de PHP para renderização do lado do servidor
+// Se este arquivo for salvo como .php, estas variáveis podem ser usadas
+$appTitle = "All-In-One AI";
+$isLoggedIn = true;
+$userPlan = "Free";
+?>
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo isset($appTitle) ? $appTitle : 'All-In-One AI'; ?></title>
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Configuração Tailwind -->
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            colors: {
+              sidebar: {
+                bg: '#0B0F14',
+                border: 'rgba(255, 255, 255, 0.08)',
+                hover: 'rgba(255, 255, 255, 0.08)',
+                active: 'rgba(255, 255, 255, 0.12)',
+                search: 'rgba(255, 255, 255, 0.06)',
+                searchBorder: 'rgba(255, 255, 255, 0.08)',
+              },
+              accent: {
+                  pink: '#FF3366',
+                  purple: '#8B5CF6',
+                  blue: '#3B82F6',
+                  teal: '#2DD4BF'
+              }
+            },
+            animation: {
+              'fade-in': 'fadeIn 0.2s ease-out',
+              'zoom-in': 'zoomIn 0.2s ease-out',
+              'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            },
+            keyframes: {
+              fadeIn: {
+                '0%': { opacity: '0' },
+                '100%': { opacity: '1' },
+              },
+              zoomIn: {
+                '0%': { transform: 'scale(0.95)', opacity: '0' },
+                '100%': { transform: 'scale(1)', opacity: '1' },
+              }
+            }
+          }
+        }
+      }
+    </script>
+
+    <!-- Estilos CSS Personalizados -->
+    <style>
+      body {
+        background-color: #0B0F14;
+        color: white;
+        overflow: hidden;
+      }
+      
+      /* Custom Scrollbar */
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      /* Range Input Styling (Sliders) - Refined for V3 Look */
+      input[type=range] {
+        -webkit-appearance: none; 
+        width: 100%; 
+        background: transparent; 
+        height: 2px; /* Thinner track */
+        border-radius: 2px;
+        outline: none;
+      }
+      
+      input[type=range]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        height: 14px; /* Slightly smaller thumb */
+        width: 14px;
+        border-radius: 50%;
+        background: #ffffff;
+        cursor: pointer;
+        margin-top: -6px; /* Centers thumb on 2px track */
+        box-shadow: 0 0 10px rgba(255,255,255,0.2);
+        border: none;
+      }
+      
+      input[type=range]::-webkit-slider-runnable-track {
+        width: 100%;
+        height: 2px;
+        cursor: pointer;
+        background: #2A2A2A; /* Default dark track */
+        border-radius: 2px;
+      }
+      
+      /* Firefox styles for range */
+      input[type=range]::-moz-range-thumb {
+        height: 14px;
+        width: 14px;
+        border: none;
+        border-radius: 50%;
+        background: #ffffff;
+        cursor: pointer;
+        box-shadow: 0 0 10px rgba(255,255,255,0.2);
+      }
+      
+      input[type=range]::-moz-range-track {
+        width: 100%;
+        height: 2px;
+        cursor: pointer;
+        background: #2A2A2A;
+        border-radius: 2px;
+      }
+
+      /* Toggle Switch Animation Classes */
+      .toggle-thumb {
+        transition: transform 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
+      }
+      .toggle-active .toggle-thumb {
+        transform: translateX(18px);
+      }
+      .toggle-active {
+        background-color: #ffffff !important; /* White active state */
+      }
+      /* Override for specific dark context */
+      .toggle-active-container.toggle-active {
+          background-color: rgba(255,255,255,0.9) !important;
+      }
+
+      /* Utilitários de visibilidade */
+      .hidden-imp { display: none !important; }
+      .flex-imp { display: flex !important; }
+
+      /* Gradient Border Helper for Model Card */
+      .gradient-border-wrapper {
+        background: linear-gradient(to right, #4F46E5, #A855F7, #F97316);
+      }
+      
+      /* Tabs in Right Panel */
+      .panel-tab-active {
+          color: #ffffff;
+          border-bottom-color: #ffffff;
+          opacity: 1;
+      }
+      .panel-tab-inactive {
+          color: rgba(255,255,255,0.5);
+          border-bottom-color: transparent;
+      }
+      .panel-tab-inactive:hover {
+          color: rgba(255,255,255,0.8);
+      }
+
+      /* Animation for Voice Selector Panel */
+      @keyframes slideInRight {
+          from { transform: translateX(20px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+      }
+      .slide-in-right {
+          animation: slideInRight 0.12s linear forwards;
+      }
+      
+      /* Dropdown Shadow */
+      .dropdown-shadow {
+          box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      }
+
+      /* --- NEW: Generation Audio Card Styles --- */
+      .generation-card {
+          background: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.10);
+          border-radius: 14px;
+          padding: 14px 16px;
+          min-width: 320px;
+          height: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          transition: all 0.2s ease;
+      }
+      .generation-card:hover {
+          background: rgba(255,255,255,0.06);
+          border-color: rgba(255,255,255,0.15);
+          box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      }
+
+      /* Waveform Animation */
+      .waveform-bar {
+          width: 3px;
+          background-color: rgba(255,255,255,0.2);
+          border-radius: 2px;
+          transition: height 0.1s ease;
+      }
+      .playing .waveform-bar {
+          animation: wave 1s infinite ease-in-out;
+          background-color: rgba(255,255,255,0.9);
+      }
+      @keyframes wave {
+          0%, 100% { height: 20%; }
+          50% { height: 100%; }
+      }
+      
+      /* Loader Spinner */
+      .loader {
+        border: 2px solid rgba(0,0,0,0.1);
+        border-left-color: #000;
+        border-radius: 50%;
+        width: 16px;
+        height: 16px;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.554.0",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/"
+  }
+}
+</script>
+</head>
+<body class="font-sans antialiased selection:bg-accent-teal/30">
+
+    <div class="flex w-full h-screen overflow-hidden bg-[#0F0F10]">
+        
+        <!-- ================= SIDEBAR S1 ================= -->
+        <aside id="s1" class="h-screen bg-sidebar-bg border-r border-sidebar-border flex flex-col transition-all duration-300 ease-in-out w-[280px] pt-[10px] pb-[12px] select-none relative z-50">
+            
+            <!-- 1. Logo Area -->
+            <div class="px-[14px] mb-4 flex items-center" id="logo-container">
+                <div class="flex items-center gap-2 cursor-pointer opacity-90 hover:opacity-100 transition-opacity">
+                    <div class="relative w-6 h-6 flex items-center justify-center">
+                         <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Search Bar -->
+            <div class="px-[14px] mb-2">
+                <div onclick="openSearchModal()" class="h-[40px] bg-sidebar-search border border-sidebar-searchBorder rounded-full flex items-center overflow-hidden transition-all cursor-pointer hover:bg-sidebar-hover px-[12px] w-full group">
+                    <i data-lucide="search" class="text-white/60 w-[16px] h-[16px] shrink-0 mr-[8px]"></i>
+                    <div class="sidebar-text text-[14px] text-white/75 font-medium w-full pointer-events-none select-none">Buscar</div>
+                    <span class="sidebar-text text-[11px] text-white/30 font-medium ml-2 tracking-tight group-hover:text-white/50 transition-colors">Ctrl+K</span>
+                </div>
+            </div>
+
+            <!-- 3. Main Menu -->
+            <div class="px-[14px] mt-1 flex flex-col gap-1" id="main-menu">
+                <!-- Items inseridos via JS -->
+            </div>
+
+            <!-- 4. History Section -->
+            <div id="history-section" class="flex-1 overflow-hidden flex flex-col mt-2 transition-opacity duration-300">
+                <div class="flex-1 overflow-y-auto custom-scrollbar px-[14px] pb-2">
+                    
+                    <!-- Grupo: Hoje -->
+                    <div>
+                        <div class="text-[11px] text-white/55 pl-[12px] mt-[18px] mb-[4px] font-medium uppercase tracking-wider">Hoje</div>
+                        <div class="flex flex-col gap-[2px]">
+                            <div class="history-item-row relative h-[32px] flex items-center px-[12px] rounded-[8px] cursor-pointer text-white hover:bg-white/[0.08] transition-all group">
+                                <span class="text-[14px] font-medium truncate w-full leading-relaxed pr-6">Amigável troca de saudações</span>
+                                <button onclick="openHistoryContextMenu(event, 'h1')" class="absolute right-[4px] top-1/2 -translate-y-1/2 w-[24px] h-[24px] flex items-center justify-center rounded-[6px] text-white/70 transition-all duration-200 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white z-10">
+                                    <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <div class="history-item-row relative h-[32px] flex items-center px-[12px] rounded-[8px] cursor-pointer text-white/90 hover:bg-white/[0.08] hover:text-white transition-all group">
+                                <span class="text-[14px] font-medium truncate w-full leading-relaxed pr-6">Amigável saudação em português</span>
+                                <button onclick="openHistoryContextMenu(event, 'h2')" class="absolute right-[4px] top-1/2 -translate-y-1/2 w-[24px] h-[24px] flex items-center justify-center rounded-[6px] text-white/70 transition-all duration-200 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white z-10">
+                                    <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                     <!-- Grupo: Ontem -->
+                     <div>
+                        <div class="text-[11px] text-white/55 pl-[12px] mt-[18px] mb-[4px] font-medium uppercase tracking-wider">Ontem</div>
+                        <div class="flex flex-col gap-[2px]">
+                            <div class="history-item-row relative h-[32px] flex items-center px-[12px] rounded-[8px] cursor-pointer text-white/90 hover:bg-white/[0.08] hover:text-white transition-all group">
+                                <span class="text-[14px] font-medium truncate w-full leading-relaxed pr-6">Amigável saudação em português</span>
+                                <button onclick="openHistoryContextMenu(event, 'o1')" class="absolute right-[4px] top-1/2 -translate-y-1/2 w-[24px] h-[24px] flex items-center justify-center rounded-[6px] text-white/70 transition-all duration-200 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white z-10">
+                                    <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Footer -->
+            <div class="mt-auto h-[52px] flex items-center justify-between px-[14px]" id="sidebar-footer">
+                <!-- Avatar -->
+                <div 
+                    id="user-avatar"
+                    onclick="toggleProfileMenu(event)"
+                    class="w-[28px] h-[28px] rounded-full bg-[#32D657] flex items-center justify-center text-black text-[13px] font-semibold cursor-pointer hover:ring-2 hover:ring-white/20 transition-all select-none">
+                    N
+                </div>
+                <!-- Collapse Button -->
+                <button onclick="toggleSidebar()" class="p-[8px] rounded-[6px] text-white/85 hover:bg-sidebar-hover transition-colors">
+                    <i data-lucide="chevrons-left" class="w-[16px] h-[16px] opacity-80"></i>
+                </button>
+            </div>
+        </aside>
+
+
+        <!-- ================= MAIN CONTENT AREA (AUDIO GENERATOR V3 STYLE) ================= -->
+        <main class="flex-1 h-full flex overflow-hidden bg-[#0F0F10]">
+            
+            <!-- Left Region: Text Input (70-75%) -->
+            <div class="flex-1 flex flex-col relative border-r border-white/5">
+                
+                <!-- Text Area -->
+                <div class="flex-1 p-10 overflow-y-auto custom-scrollbar mt-6">
+                    <textarea
+                        id="prompt-textarea"
+                        class="w-full h-full bg-transparent border-none outline-none text-[16px] text-white/90 placeholder-white/40 resize-none font-sans leading-relaxed selection:bg-blue-500/40"
+                        placeholder="Digite algo para gerar fala..."
+                        spellcheck="false"
+                    >vhdsbvuithb</textarea>
+                </div>
+
+                <!-- Generations List (Horizontal Scroll) -->
+                <div id="generations-container" class="hidden w-full px-10 pb-4 overflow-x-auto custom-scrollbar gap-[18px]">
+                     <!-- Populated by JS -->
+                </div>
+
+                <!-- Footer Actions -->
+                <div class="h-[80px] px-10 flex items-center justify-between bg-[#0F0F10] shrink-0 border-t border-white/5 z-10 relative">
+                    <!-- Left: Credits -->
+                    <div class="flex items-center gap-2">
+                        <div id="credits-indicator" class="w-2 h-2 rounded-full border border-teal-400"></div>
+                        <span id="credits-text" class="text-[12px] font-medium text-teal-400">9,992 créditos restantes</span>
+                    </div>
+
+                    <!-- Right: Char count + Button -->
+                    <div class="flex items-center gap-6">
+                        <span class="text-[12px] font-medium text-white/45">10 / 5,000 caracteres</span>
+
+                        <div class="flex items-center gap-3">
+                            <!-- Hidden Enhance Button -->
+                            <button id="enhance-btn" class="hidden h-[40px] px-4 bg-white/[0.06] border border-white/[0.12] text-white rounded-[6px] text-[12px] font-medium hover:bg-white/10 transition-colors flex items-center gap-2">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i> Aprimorar (alfa)
+                            </button>
+
+                            <button class="h-[40px] w-[40px] rounded-[8px] border border-white/10 flex items-center justify-center text-white/70 hover:bg-white/5 hover:text-white transition-colors">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                            </button>
+                            <button id="generate-btn" onclick="generateSpeech()" class="h-[40px] px-6 bg-white text-black rounded-[8px] text-[14px] font-semibold hover:bg-white/90 transition-colors shadow-[0_0_15px_rgba(255,255,255,0.05)] flex items-center justify-center min-w-[100px]">
+                                Gerar fala
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Region: Config Panel (Fixed Width) -->
+            <div class="w-[400px] flex flex-col bg-[#0F0F10] border-l border-white/5 overflow-y-auto custom-scrollbar p-6 shrink-0 relative" id="right-panel-container">
+                
+                <!-- Header Tabs (Hideable) -->
+                <div id="panel-tabs-header" class="flex items-center gap-6 mb-6 border-b border-white/5 pb-2 transition-opacity duration-200">
+                    <button onclick="switchPanelTab('settings')" id="panel-tab-settings" class="text-[14px] font-semibold text-white border-b-2 border-white pb-2 -mb-2.5 panel-tab-active transition-colors">Configurações</button>
+                    <button onclick="switchPanelTab('history')" id="panel-tab-history" class="text-[14px] font-semibold text-white/50 pb-2 -mb-2.5 panel-tab-inactive transition-colors border-b-2 border-transparent">Histórico</button>
+                </div>
+
+                <!-- CONTENT: CONFIGURAÇÕES (DEFAULT) -->
+                <div id="panel-content-settings" class="transition-opacity duration-200">
+                    <!-- Banner Card -->
+                    <div class="relative w-full bg-gradient-to-br from-[#0f2e28] via-[#122b25] to-[#0F0F10] border border-white/10 rounded-[14px] p-4 flex items-start gap-4 mb-8 group overflow-hidden">
+                        <!-- Background subtle effect -->
+                        <div class="absolute inset-0 bg-gradient-to-r from-green-500/10 to-transparent opacity-30"></div>
+                        
+                        <div class="relative z-10 w-10 h-10 rounded-lg bg-[#1F2F2A] border border-white/5 flex items-center justify-center shrink-0">
+                            <i data-lucide="layers" class="text-emerald-400 w-5 h-5"></i>
+                        </div>
+                        <div class="relative z-10 flex-1 pr-4">
+                            <h3 class="text-[13px] font-bold text-white mb-1">Apresentando geração de Imagem e Vídeo</h3>
+                            <p class="text-[12px] text-white/60 leading-relaxed">Gere imagens, vídeos e sincronização labial com seus modelos favoritos de forma fluida.</p>
+                        </div>
+                        <button class="absolute top-3 right-3 text-white/40 hover:text-white z-20 transition-colors"><i data-lucide="x" class="w-3 h-3"></i></button>
+                    </div>
+
+                    <!-- Voice Selector -->
+                    <div class="mb-8">
+                        <label class="text-[11px] font-bold text-white/55 uppercase tracking-wider mb-3 block pl-1">Voz</label>
+                        <button onclick="openVoiceSelector()" class="w-full h-[50px] bg-white/[0.06] hover:bg-white/[0.08] border border-white/10 rounded-[12px] flex items-center px-4 justify-between transition-all group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white text-[10px] font-bold ring-1 ring-white/10">R</div>
+                                <span class="text-[14px] font-medium text-white/90">Rachel</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-white/40"></i>
+                        </button>
+                    </div>
+
+                    <!-- Model Selector (Highly Stylized) -->
+                    <div class="mb-8">
+                        <label class="text-[11px] font-bold text-white/55 uppercase tracking-wider mb-3 block pl-1">Modelo</label>
+                        <!-- Gradient Border Wrapper -->
+                        <div class="p-[1px] rounded-[14px] gradient-border-wrapper shadow-[0_0_15px_rgba(99,102,241,0.1)]">
+                            <button onclick="openModelSelector()" class="w-full h-[64px] bg-[#121214] rounded-[13px] flex items-center px-4 justify-between relative overflow-hidden group hover:bg-[#161618] transition-colors">
+                                <div class="flex flex-col items-start gap-0.5 relative z-10">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-4 h-4 rounded-full border border-white/30 flex items-center justify-center text-[9px] font-bold text-white">v2</div>
+                                        <span class="text-[14px] font-semibold text-white">Eleven Multilingual v2</span>
+                                    </div>
+                                    <span class="text-[11px] text-white/40">O Text to Speech mais expressivo</span>
+                                </div>
+                                
+                                <div class="flex items-center gap-3 z-10">
+                                    <div class="px-2 py-1 rounded-md bg-gradient-to-r from-orange-500 to-pink-600 shadow-lg">
+                                        <span class="text-[10px] font-bold text-white">Experimente v3 (alpha)</span>
+                                    </div>
+                                    <i data-lucide="chevron-right" class="w-4 h-4 text-white/40"></i>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sliders Section -->
+                    <div class="space-y-7 mb-8">
+                        <!-- Velocidade -->
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium text-white/55 mb-3 pl-1">
+                                <label class="text-white font-bold">Velocidade</label>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-medium text-white/30 mb-2">
+                                <span>Mais devagar</span>
+                                <span>Mais rápido</span>
+                            </div>
+                            <div class="relative h-4 flex items-center">
+                                <input type="range" class="slider-input w-full" min="0" max="100" value="50" oninput="updateSlider(this)">
+                            </div>
+                        </div>
+
+                        <!-- Estabilidade -->
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium text-white/55 mb-3 pl-1">
+                                <label class="text-white font-bold">Estabilidade</label>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-medium text-white/30 mb-2">
+                                <span>Mais variável</span>
+                                <span>Mais estável</span>
+                            </div>
+                            <div class="relative h-4 flex items-center">
+                                <input type="range" class="slider-input w-full" min="0" max="100" value="50" oninput="updateSlider(this)">
+                            </div>
+                        </div>
+
+                        <!-- Similaridade -->
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium text-white/55 mb-3 pl-1">
+                                <label class="text-white font-bold">Similaridade</label>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-medium text-white/30 mb-2">
+                                <span>Baixo</span>
+                                <span>Alto</span>
+                            </div>
+                            <div class="relative h-4 flex items-center">
+                                <input type="range" class="slider-input w-full" min="0" max="100" value="75" oninput="updateSlider(this)">
+                            </div>
+                        </div>
+
+                        <!-- Exagero -->
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium text-white/55 mb-3 pl-1">
+                                <label class="text-white font-bold">Exagero de estilo</label>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-medium text-white/30 mb-2">
+                                <span>Nenhum</span>
+                                <span>Exagerado</span>
+                            </div>
+                            <div class="relative h-4 flex items-center">
+                                <input type="range" class="slider-input w-full" min="0" max="100" value="0" oninput="updateSlider(this)">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toggles -->
+                    <div class="space-y-4 border-t border-white/5 pt-6">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[13px] font-medium text-white/80">Substituição de Idioma</span>
+                            <label class="relative inline-flex items-center cursor-pointer group">
+                                <input type="checkbox" class="sr-only peer" onchange="this.parentElement.classList.toggle('toggle-active-container')">
+                                <div class="w-[40px] h-[20px] bg-white/10 peer-focus:outline-none rounded-full peer transition-colors duration-200 flex items-center px-0.5 toggle-container">
+                                    <div class="w-[16px] h-[16px] bg-white rounded-full shadow-sm transition-transform duration-200 peer-checked:translate-x-[20px]"></div>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-[13px] font-medium text-white/80">Aumento de volume do alto-falante</span>
+                            <label class="relative inline-flex items-center cursor-pointer group toggle-active-container">
+                                <input type="checkbox" class="sr-only peer" checked onchange="this.parentElement.classList.toggle('toggle-active-container')">
+                                <div class="w-[40px] h-[20px] bg-white/10 peer-focus:outline-none rounded-full peer transition-colors duration-200 flex items-center px-0.5 toggle-container">
+                                    <div class="w-[16px] h-[16px] bg-white rounded-full shadow-sm transition-transform duration-200 peer-checked:translate-x-[20px]"></div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-8 mb-4 flex justify-center">
+                        <button class="text-[11px] text-white/40 flex items-center gap-1.5 hover:text-white transition-colors font-medium">
+                            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Redefinir valores
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CONTENT: HISTÓRICO (HIDDEN INITIALLY) -->
+                <div id="panel-content-history" class="hidden animate-in fade-in zoom-in-95 duration-200">
+                    
+                    <!-- Search Bar (History Specific) -->
+                    <div class="relative mb-[14px] mt-[2px]">
+                         <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 w-4 h-4"></i>
+                         <input 
+                            type="text" 
+                            placeholder="Histórico de pesquisa..." 
+                            class="w-full h-[40px] bg-white/[0.06] border border-white/[0.08] rounded-[12px] pl-10 pr-4 text-[14px] text-white placeholder-white/30 focus:outline-none focus:border-white/20 transition-colors"
+                         />
+                         <button class="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white transition-colors">
+                             <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                         </button>
+                    </div>
+
+                    <!-- Chips -->
+                    <div class="flex items-center gap-2 mb-[18px]">
+                        <button class="h-[26px] px-3 bg-white/[0.08] hover:bg-white/[0.14] rounded-full text-[13px] font-medium text-white/85 flex items-center gap-1 transition-colors">
+                            <span>+ Voz</span>
+                        </button>
+                        <button class="h-[26px] px-3 bg-white/[0.08] hover:bg-white/[0.14] rounded-full text-[13px] font-medium text-white/85 flex items-center gap-1 transition-colors">
+                            <span>+ Modelo</span>
+                        </button>
+                        <button class="h-[26px] px-3 bg-white/[0.08] hover:bg-white/[0.14] rounded-full text-[13px] font-medium text-white/85 flex items-center gap-1 transition-colors">
+                            <span>+ Data</span>
+                        </button>
+                    </div>
+
+                    <!-- Separator Date -->
+                    <div class="flex justify-center mb-3">
+                        <span class="bg-white/[0.05] text-white/55 px-[10px] py-[4px] rounded-[8px] text-[11px] font-medium">8 de novembro de 2025</span>
+                    </div>
+
+                    <!-- History List -->
+                    <div class="flex flex-col gap-1">
+                        
+                        <!-- Item 1 -->
+                        <div class="group p-3 rounded-[10px] hover:bg-white/[0.06] transition-all cursor-pointer">
+                            <div class="text-white/92 font-medium text-[14px] truncate mb-1">cbvcbvcb</div>
+                            <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 rounded-full bg-gradient-to-br from-pink-500 to-purple-500 flex items-center justify-center text-[8px] text-white font-bold">R</div>
+                                <span class="text-[12px] text-white/55 font-medium">Rachel • há 2 semanas</span>
+                            </div>
+                        </div>
+
+                        <!-- Item 2 -->
+                        <div class="group p-3 rounded-[10px] hover:bg-white/[0.06] transition-all cursor-pointer">
+                             <div class="text-white/92 font-medium text-[14px] truncate mb-1">vhdsbvuithb</div>
+                             <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-[8px] text-white font-bold">A</div>
+                                <span class="text-[12px] text-white/55 font-medium">Adam • há 2 semanas</span>
+                            </div>
+                        </div>
+
+                         <!-- Item 3 -->
+                        <div class="group p-3 rounded-[10px] hover:bg-white/[0.06] transition-all cursor-pointer">
+                             <div class="text-white/92 font-medium text-[14px] truncate mb-1">Teste de áudio complexo com entonação</div>
+                             <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 rounded-full bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-[8px] text-white font-bold">E</div>
+                                <span class="text-[12px] text-white/55 font-medium">Eleven v2 • há 3 semanas</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTENT: VOICE SELECTION INTERFACE (HIDDEN INITIALLY) -->
+                <div id="panel-content-voice-selection" class="hidden h-full flex-col slide-in-right">
+                     <!-- Header: Back Button -->
+                     <div class="flex items-center gap-3 mb-4 cursor-pointer text-white/80 hover:text-white transition-colors" onclick="closeVoiceSelector()">
+                        <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                        <span class="font-semibold text-[16px]">Selecionar uma voz</span>
+                     </div>
+
+                     <!-- Scrollable Content -->
+                     <div class="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4">
+                        
+                        <!-- Banner: Explore Voice Library -->
+                        <div class="relative w-full h-[100px] rounded-[14px] overflow-hidden mb-4 flex items-center p-5 group border border-white/10">
+                            <div class="absolute inset-0 bg-gradient-to-br from-purple-600 via-pink-600 to-emerald-500 opacity-90 group-hover:opacity-100 transition-opacity"></div>
+                            <div class="absolute inset-0 bg-black/10"></div>
+                            
+                            <div class="relative z-10 flex items-start w-full gap-4">
+                                <div class="w-10 h-10 rounded-[10px] bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0 shadow-lg border border-white/20">
+                                    <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                                </div>
+                                <div class="flex-1">
+                                    <h3 class="text-white font-bold text-[14px] leading-tight mb-1">Explorar Voice Library</h3>
+                                    <p class="text-white/80 text-[12px] leading-snug">Encontre vozes de alta qualidade da comunidade. Perfeito para qualquer ocasião.</p>
+                                </div>
+                                <button class="text-white/70 hover:text-white transition-colors -mt-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+
+                        <!-- Search Input -->
+                        <div class="relative mb-4">
+                            <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 w-4 h-4"></i>
+                            <input 
+                                type="text" 
+                                placeholder="Buscar vozes..."
+                                class="w-full h-[40px] bg-white/[0.06] border border-white/[0.10] rounded-[10px] pl-10 pr-4 text-[14px] text-white/90 placeholder-white/55 focus:outline-none focus:bg-white/[0.08] focus:border-white/20 transition-all"
+                            />
+                        </div>
+
+                        <!-- Category Dropdown -->
+                        <div class="relative mb-6 z-20">
+                            <button onclick="toggleVoiceCategoryDropdown()" class="w-full h-[40px] bg-white/[0.06] hover:bg-white/[0.08] border border-transparent rounded-[10px] px-3 flex items-center justify-between text-[14px] text-white/90 font-medium transition-all">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="heart" class="w-4 h-4 text-white/60 fill-white/10"></i>
+                                    <span>Todas as vozes salvas</span>
+                                </div>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-white/40"></i>
+                            </button>
+
+                            <!-- Dropdown Content -->
+                            <div id="voice-category-dropdown" class="hidden absolute top-[45px] left-0 w-full bg-[#141414]/95 backdrop-blur-xl border border-white/10 rounded-[12px] p-1.5 dropdown-shadow flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-100">
+                                <div class="flex items-center gap-3 px-3 py-2.5 rounded-[8px] bg-white/[0.08] cursor-pointer">
+                                     <i data-lucide="heart" class="w-4 h-4 text-white"></i>
+                                     <span class="text-[14px] font-medium text-white flex-1">Todas as vozes salvas</span>
+                                     <i data-lucide="check" class="w-4 h-4 text-white"></i>
+                                </div>
+                                <div class="flex items-center gap-3 px-3 py-2.5 rounded-[8px] hover:bg-white/[0.08] cursor-pointer text-white/80 hover:text-white transition-colors">
+                                     <i data-lucide="history" class="w-4 h-4"></i>
+                                     <span class="text-[14px] font-medium">Usados recentemente</span>
+                                </div>
+                                <div class="flex items-center gap-3 px-3 py-2.5 rounded-[8px] hover:bg-white/[0.08] cursor-pointer text-white/80 hover:text-white transition-colors">
+                                     <i data-lucide="disc" class="w-4 h-4"></i>
+                                     <span class="text-[14px] font-medium">Vozes padrão</span>
+                                </div>
+                                <div class="flex items-center gap-3 px-3 py-2.5 rounded-[8px] hover:bg-white/[0.08] cursor-pointer text-white/80 hover:text-white transition-colors">
+                                     <i data-lucide="library" class="w-4 h-4"></i>
+                                     <span class="text-[14px] font-medium">Voice Library - Principais Escolhas</span>
+                                </div>
+                                <div class="flex items-center gap-3 px-3 py-2.5 rounded-[8px] hover:bg-white/[0.08] cursor-pointer text-white/80 hover:text-white transition-colors">
+                                     <i data-lucide="mic-2" class="w-4 h-4"></i>
+                                     <span class="text-[14px] font-medium">Clones de Voz Profissionais</span>
+                                </div>
+                                <div class="flex items-center gap-3 px-3 py-2.5 rounded-[8px] hover:bg-white/[0.08] cursor-pointer text-white/80 hover:text-white transition-colors">
+                                     <i data-lucide="zap" class="w-4 h-4"></i>
+                                     <span class="text-[14px] font-medium">Clones de Voz Instantâneos</span>
+                                </div>
+                                <div class="flex items-center gap-3 px-3 py-2.5 rounded-[8px] hover:bg-white/[0.08] cursor-pointer text-white/80 hover:text-white transition-colors">
+                                     <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                     <span class="text-[14px] font-medium">Voice Design</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section: Usados recentemente -->
+                        <div class="mb-6">
+                            <div class="flex items-center justify-between px-1 mb-2">
+                                <span class="text-[12px] font-semibold text-white/55 uppercase tracking-wide">Usados recentemente</span>
+                                <span class="text-[11px] font-medium text-white/40 hover:text-white/80 cursor-pointer transition-colors">Ver tudo</span>
+                            </div>
+                            
+                            <!-- Rachel -->
+                            <div class="flex items-center justify-between p-2 rounded-[8px] bg-white/[0.06] cursor-pointer hover:bg-white/[0.1] transition-colors group">
+                                <div class="flex items-center gap-3 overflow-hidden">
+                                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white text-[11px] font-bold shrink-0">R</div>
+                                    <div class="flex flex-col min-w-0">
+                                        <span class="text-[14px] font-semibold text-white truncate">Rachel</span>
+                                        <span class="text-[12px] text-white/50 truncate">Matter-of-fact, personable woman. Great for narration.</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                    <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section: Padrão -->
+                        <div class="mb-6">
+                            <div class="flex items-center justify-between px-1 mb-2">
+                                <span class="text-[12px] font-semibold text-white/55 uppercase tracking-wide">Padrão</span>
+                                <span class="text-[11px] font-medium text-white/40 hover:text-white/80 cursor-pointer transition-colors">Ver tudo</span>
+                            </div>
+                            
+                            <!-- List -->
+                            <div class="flex flex-col gap-1">
+                                <!-- Adam -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white text-[11px] font-bold shrink-0">A</div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Adam</span>
+                                            <span class="text-[12px] text-white/50 truncate">A bright tenor pitch that immediately captures attention.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+
+                                <!-- Alice -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-teal-500 to-green-500 flex items-center justify-center text-white text-[11px] font-bold shrink-0">A</div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Alice</span>
+                                            <span class="text-[12px] text-white/50 truncate">Clear and engaging, friendly woman with natural tone.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+
+                                <!-- Bill -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center text-white text-[11px] font-bold shrink-0">B</div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Bill</span>
+                                            <span class="text-[12px] text-white/50 truncate">Friendly and comforting voice ready to help.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+
+                                <!-- Brian -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-yellow-500 to-amber-600 flex items-center justify-center text-white text-[11px] font-bold shrink-0">B</div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Brian</span>
+                                            <span class="text-[12px] text-white/50 truncate">Middle-aged man with a resonant and deep voice.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+
+                                <!-- Callum -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-white text-[11px] font-bold shrink-0">C</div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Callum</span>
+                                            <span class="text-[12px] text-white/50 truncate">Deceptively gravelly, yet unsettling edge.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                         <!-- Section: Voice Library -->
+                         <div class="mb-6">
+                            <div class="flex items-center justify-between px-1 mb-2">
+                                <span class="text-[12px] font-semibold text-white/55 uppercase tracking-wide">Voice Library - Principais Escolhas para Você</span>
+                                <span class="text-[11px] font-medium text-white/40 hover:text-white/80 cursor-pointer transition-colors">Ver tudo</span>
+                            </div>
+                            
+                            <div class="flex flex-col gap-1">
+                                <!-- Grandpa -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-green-600 to-teal-700 flex items-center justify-center text-white text-[11px] font-bold shrink-0 relative">
+                                            <div class="absolute -top-1 -right-1 bg-blue-500 rounded-full p-[2px] border border-black"><i data-lucide="check" class="w-2 h-2"></i></div>
+                                            G
+                                        </div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Grandpa Spuds Oxley</span>
+                                            <span class="text-[12px] text-white/50 truncate">A friendly grandpa who knows how to tell a story.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+
+                                 <!-- Mark -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white text-[11px] font-bold shrink-0 relative">
+                                             <div class="absolute -top-1 -right-1 bg-blue-500 rounded-full p-[2px] border border-black"><i data-lucide="check" class="w-2 h-2"></i></div>
+                                            M
+                                        </div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Mark - Natural Conversations</span>
+                                            <span class="text-[12px] text-white/50 truncate">A casual, young-adult speaking in a natural tone.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+                                
+                                 <!-- Cassidy -->
+                                <div class="flex items-center justify-between p-2 rounded-[8px] hover:bg-white/[0.06] cursor-pointer transition-colors group">
+                                    <div class="flex items-center gap-3 overflow-hidden">
+                                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-lime-500 to-green-600 flex items-center justify-center text-white text-[11px] font-bold shrink-0 relative">
+                                            <div class="absolute -top-1 -right-1 bg-blue-500 rounded-full p-[2px] border border-black"><i data-lucide="check" class="w-2 h-2"></i></div>
+                                            C
+                                        </div>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-[14px] font-semibold text-white truncate">Cassidy</span>
+                                            <span class="text-[12px] text-white/50 truncate">Calm and soothing female voice.</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="play" class="w-3 h-3 fill-current"></i></button>
+                                        <button class="w-8 h-8 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                     </div>
+                </div>
+
+                <!-- CONTENT: MODEL SELECTION INTERFACE (HIDDEN INITIALLY) -->
+                <div id="panel-content-model-selection" class="hidden h-full flex-col slide-in-right bg-[#0F0F10]">
+                     <!-- Header: Back Button -->
+                     <div class="flex items-center gap-3 mb-6 cursor-pointer text-white/80 hover:text-white transition-colors pt-1" onclick="closeModelSelector()">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span class="font-semibold text-[14px]">Selecionar um modelo</span>
+                     </div>
+
+                     <!-- Scrollable Content -->
+                     <div class="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4 space-y-4">
+                        
+                        <!-- Card 1: Eleven v3 (alpha) -->
+                        <div class="group relative w-full bg-white/[0.05] border border-white/[0.07] rounded-[12px] p-[18px] hover:bg-white/[0.07] hover:border-white/10 transition-all cursor-pointer">
+                            <div class="flex items-start justify-between mb-2">
+                                <span class="text-[15px] font-semibold text-white">Eleven v3 (alpha)</span>
+                            </div>
+                            <p class="text-[13px] text-white/75 leading-relaxed mb-3">
+                                O modelo mais expressivo. Suporta mais de 70 idiomas. Requer mais engenharia de prompts do que nossos modelos anteriores. Está em fase alfa e a confiabilidade melhorará com o tempo.
+                            </p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">Afrikaans</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">Arabic</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">Armenian</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">+71 mais...</span>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Eleven Multilingual v2 (Selected) -->
+                        <div class="group relative w-full bg-white/[0.05] border border-white/[0.18] rounded-[12px] p-[18px] hover:bg-white/[0.07] transition-all cursor-pointer shadow-[0_0_10px_rgba(0,0,0,0.2)]">
+                            <!-- Check Icon -->
+                            <div class="absolute top-4 right-4 w-[18px] h-[18px] rounded-full bg-white border border-white flex items-center justify-center shadow-sm">
+                                <i data-lucide="check" class="w-3 h-3 text-black stroke-[3]"></i>
+                            </div>
+
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="text-[15px] font-semibold text-white">Eleven Multilingual v2</span>
+                                <span class="px-2 py-0.5 rounded-[6px] bg-white/[0.14] text-[11px] font-medium text-white/90">Alta Qualidade</span>
+                            </div>
+                            <p class="text-[13px] text-white/75 leading-relaxed mb-3 pr-6">
+                                Nosso modo mais realista e emocionalmente rico em 29 idiomas. Ideal para locuções, audiolivros, pós-produção ou qualquer outra necessidade de criação de conteúdo.
+                            </p>
+                            <div class="flex flex-wrap gap-1.5 mb-4">
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">English</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">Japanese</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">Chinese</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">+26 mais...</span>
+                            </div>
+                            
+                            <!-- Recommended -->
+                            <div class="flex items-center gap-2 pt-3 border-t border-white/[0.07]">
+                                <i data-lucide="thumbs-up" class="w-3 h-3 text-white/55"></i>
+                                <span class="text-[12px] text-white/55 font-medium">Recomendado para</span>
+                                <div class="flex items-center gap-1.5">
+                                    <div class="w-4 h-4 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-[8px] text-white font-bold">R</div>
+                                    <span class="text-[12px] text-white/70 font-medium">Rachel</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Eleven Flash v2.5 -->
+                        <div class="group relative w-full bg-white/[0.05] border border-white/[0.07] rounded-[12px] p-[18px] hover:bg-white/[0.07] hover:border-white/10 transition-all cursor-pointer">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="text-[15px] font-semibold text-white">Eleven Flash v2.5</span>
+                                <span class="px-2 py-0.5 rounded-[6px] bg-white/[0.14] text-[11px] font-medium text-white/90">50% mais barato</span>
+                            </div>
+                            <p class="text-[13px] text-white/75 leading-relaxed mb-3">
+                                Nosso modelo de ultra baixa latência em 32 idiomas. Ideal para casos de uso conversacionais.
+                            </p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">English</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">Japanese</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">Chinese</span>
+                                <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.07] text-[12px] text-white/85">+29 mais...</span>
+                            </div>
+                        </div>
+
+                        <!-- Show All Button -->
+                        <div class="flex justify-center pt-2 pb-4">
+                            <button class="text-[13px] text-white/75 hover:text-white hover:underline transition-colors font-medium">
+                                Mostrar todos os modelos
+                            </button>
+                        </div>
+                     </div>
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- ================= OVERLAYS ================= -->
+
+    <!-- Profile Menu Click Overlay -->
+    <div id="profile-menu-overlay" class="fixed inset-0 z-[9998] hidden cursor-default" onclick="toggleProfileMenu()"></div>
+    
+    <!-- Profile Menu Popup -->
+    <div id="profile-menu" class="hidden fixed z-[9999] w-[240px] bg-[#1F1F1F] border border-white/10 rounded-[16px] shadow-[0_10px_30px_rgba(0,0,0,0.5)] p-[6px] flex flex-col gap-[2px] bottom-[70px] left-[14px] opacity-0 transition-opacity duration-200">
+        <button onclick="openSettingsModal()" class="h-[44px] px-[12px] w-full flex items-center gap-3 rounded-[8px] hover:bg-white/10 text-white/90 transition-colors text-[14px] font-medium text-left">
+            <i data-lucide="settings" class="w-[18px] h-[18px] text-white/60"></i>
+            <span>Configurações</span>
+        </button>
+        
+        <!-- Help with Submenu -->
+        <div class="relative w-full group" id="help-menu-container" onmouseenter="toggleHelpMenu(true)" onmouseleave="toggleHelpMenu(false)">
+            <button class="h-[44px] px-[12px] w-full flex items-center justify-between rounded-[8px] hover:bg-white/10 text-white/90 transition-colors text-[14px] font-medium text-left" onclick="toggleHelpMenu()">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="life-buoy" class="w-[18px] h-[18px] text-white/60"></i>
+                    <span>Socorro</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-[14px] h-[14px] text-white/40"></i>
+            </button>
+            
+            <!-- Submenu -->
+            <div id="help-submenu" class="hidden absolute left-[100%] bottom-[-10px] ml-[8px] w-[280px] bg-[#1F1F1F] border border-white/10 rounded-[16px] shadow-[0_10px_30px_rgba(0,0,0,0.5)] p-[6px] flex flex-col gap-[2px] z-[10000]">
+                 <button onclick="openReportModal()" class="h-[44px] px-[12px] w-full flex items-center gap-3 rounded-[8px] hover:bg-white/10 text-white/90 transition-colors text-[14px] font-medium text-left">
+                    <i data-lucide="flag" class="w-[18px] h-[18px] text-white/60"></i>
+                    <span>Reportar problema</span>
+                </button>
+                <button onclick="openFaqModal()" class="h-[44px] px-[12px] w-full flex items-center gap-3 rounded-[8px] hover:bg-white/10 text-white/90 transition-colors text-[14px] font-medium text-left">
+                    <i data-lucide="circle-help" class="w-[18px] h-[18px] text-white/60"></i>
+                    <span>Perguntas frequentes</span>
+                </button>
+                 <button onclick="openSharedLinksModal()" class="h-[44px] px-[12px] w-full flex items-center gap-3 rounded-[8px] hover:bg-white/10 text-white/90 transition-colors text-[14px] font-medium text-left">
+                    <i data-lucide="share-2" class="w-[18px] h-[18px] text-white/60"></i>
+                    <span>Links compartilhados</span>
+                </button>
+            </div>
+        </div>
+
+        <button onclick="openUpgradeModal()" class="h-[44px] px-[12px] w-full flex items-center gap-3 rounded-[8px] hover:bg-white/10 text-white/90 transition-colors text-[14px] font-medium text-left">
+            <i data-lucide="zap" class="w-[18px] h-[18px] text-white/60"></i>
+            <span>Atualizar plano</span>
+        </button>
+        <button class="h-[44px] px-[12px] w-full flex items-center gap-3 rounded-[8px] hover:bg-white/10 text-white/90 transition-colors text-[14px] font-medium text-left">
+            <i data-lucide="log-out" class="w-[18px] h-[18px] text-white/60"></i>
+            <span>Sair</span>
+        </button>
+    </div>
+
+    <!-- History Context Menu -->
+    <div id="history-context-menu" class="hidden fixed z-[9999] w-[180px] bg-[#1F1F1F] border border-white/10 rounded-[12px] shadow-[0_10px_30px_rgba(0,0,0,0.5)] py-[6px] flex flex-col gap-[2px] animate-in fade-in zoom-in-95 duration-100 origin-top-left">
+        <button class="h-[34px] mx-[4px] px-[10px] flex items-center gap-3 text-[14px] rounded-[8px] hover:bg-white/10 transition-colors duration-100 text-left text-white/90">
+            <i data-lucide="pencil" class="w-4 h-4 text-white/60"></i>
+            <span>Renomear</span>
+        </button>
+        <button class="h-[34px] mx-[4px] px-[10px] flex items-center gap-3 text-[14px] rounded-[8px] hover:bg-white/10 transition-colors duration-100 text-left text-white/90">
+            <i data-lucide="pin" class="w-4 h-4 text-white/60"></i>
+            <span>Fixar</span>
+        </button>
+        <button class="h-[34px] mx-[4px] px-[10px] flex items-center gap-3 text-[14px] rounded-[8px] hover:bg-white/10 transition-colors duration-100 text-left text-white/90">
+            <i data-lucide="trash-2" class="w-4 h-4 text-white/60"></i>
+            <span>Excluir</span>
+        </button>
+    </div>
+
+    <!-- Search Modal -->
+    <div id="search-modal" class="hidden fixed inset-0 z-[99999] flex items-start justify-center pt-[140px] px-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onclick="closeSearchModal()"></div>
+        <div class="relative w-full max-w-[640px] bg-[#141414] rounded-[16px] border border-white/10 shadow-[0_0_40px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col animate-zoom-in">
+            
+            <!-- Search Header -->
+            <div class="flex items-center px-4 py-4 border-b border-white/5 relative">
+                <input 
+                    id="search-input"
+                    type="text" 
+                    placeholder="Pesquisar..." 
+                    class="flex-1 bg-transparent border-none outline-none text-[15px] text-white/90 placeholder-white/40 font-medium h-5"
+                    autofocus
+                />
+                <i data-lucide="search" class="text-white/40 w-5 h-5 absolute right-4"></i>
+            </div>
+
+            <!-- Scrollable Content -->
+            <div class="max-h-[500px] overflow-y-auto custom-scrollbar py-2">
+                
+                <!-- Section: Actions -->
+                <div class="px-2 mb-2">
+                    <div class="px-3 py-2 flex justify-between items-center text-[13px] text-white/40 font-medium">
+                        <span>Ações</span>
+                        <span class="text-xs hover:text-white/60 cursor-pointer transition-colors">Mostrar tudo</span>
+                    </div>
+                    
+                    <div class="mx-2 px-3 py-3 rounded-[8px] flex items-center gap-3 cursor-pointer hover:bg-white/[0.04] transition-colors">
+                        <i data-lucide="venetian-mask" class="w-4 h-4 text-white/90"></i>
+                        <span class="text-[14px] text-white font-medium">Criar novo chat privado</span>
+                    </div>
+                </div>
+
+                <!-- Section: Today -->
+                <div class="px-2 mb-2">
+                    <div class="px-3 py-2 text-[13px] text-white/40 font-medium">Hoje</div>
+                    
+                    <div class="mx-2 px-3 py-2.5 rounded-[8px] flex items-center justify-between cursor-pointer hover:bg-white/[0.04] transition-colors">
+                        <span class="text-[14px] font-medium truncate max-w-[70%] text-white/80">Últimas notícias: Brasil, COP30, mundo</span>
+                        <span class="text-[12px] text-white/40">Há 7 horas</span>
+                    </div>
+                    
+                    <!-- Active Item -->
+                    <div class="mx-2 px-3 py-2.5 rounded-[8px] flex items-center justify-between cursor-pointer bg-white/[0.08] transition-colors">
+                        <span class="text-[14px] font-medium truncate max-w-[70%] text-white">Amigável saudação em português</span>
+                        <span class="text-[12px] text-white/40">Há 7 horas</span>
+                    </div>
+
+                    <div class="mx-2 px-3 py-2.5 rounded-[8px] flex items-center justify-between cursor-pointer hover:bg-white/[0.04] transition-colors">
+                        <span class="text-[14px] font-medium truncate max-w-[70%] text-white/80">Amigável troca de saudações em português</span>
+                        <span class="text-[12px] text-white/40">Há 7 horas</span>
+                    </div>
+
+                    <div class="mx-2 px-3 py-2.5 rounded-[8px] flex items-center justify-between cursor-pointer hover:bg-white/[0.04] transition-colors">
+                        <span class="text-[14px] font-medium truncate max-w-[70%] text-white/80">Sidebar Estilização e Estrutura Detalhada</span>
+                        <span class="text-[12px] text-white/40">Há 10 horas</span>
+                    </div>
+
+                    <div class="mx-2 px-3 py-2.5 rounded-[8px] flex items-center justify-between cursor-pointer hover:bg-white/[0.04] transition-colors">
+                        <span class="text-[14px] font-medium truncate max-w-[70%] text-white/80">Web Programming: Advanced Image Generation Interface</span>
+                        <span class="text-[12px] text-white/40">Há 13 horas</span>
+                    </div>
+                </div>
+
+                <!-- Section: Yesterday -->
+                <div class="px-2 mb-2">
+                    <div class="px-3 py-2 text-[13px] text-white/40 font-medium">Ontem</div>
+                    
+                    <div class="mx-2 px-3 py-2.5 rounded-[8px] flex items-center justify-between cursor-pointer hover:bg-white/[0.04] transition-colors">
+                        <span class="text-[14px] font-medium truncate max-w-[70%] text-white/80">Amistosa saudação em português</span>
+                        <span class="text-[12px] text-white/40">Há 15 horas</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Footer -->
+            <div class="px-4 py-2 border-t border-white/5 bg-[#141414] flex items-center justify-between text-[11px] text-white/40 font-medium select-none">
+                <div class="flex items-center">
+                    <i data-lucide="maximize-2" class="w-3 h-3 mr-2 opacity-60"></i>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-white">Ir</span>
+                        <div class="w-5 h-5 rounded-[4px] bg-white/10 flex items-center justify-center text-white/70">
+                            <i data-lucide="corner-down-left" class="w-3 h-3"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-white">Editar</span>
+                        <div class="flex gap-0.5">
+                            <div class="h-5 px-1.5 rounded-[4px] bg-white/10 flex items-center justify-center text-white/70 text-[10px] min-w-[18px] font-sans">Ctrl</div>
+                            <div class="h-5 px-1.5 rounded-[4px] bg-white/10 flex items-center justify-center text-white/70 text-[10px] min-w-[18px] font-sans">E</div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-white">Excluir</span>
+                        <div class="flex gap-0.5">
+                            <div class="h-5 px-1.5 rounded-[4px] bg-white/10 flex items-center justify-center text-white/70 text-[10px] min-w-[18px] font-sans">Ctrl</div>
+                            <div class="h-5 px-1.5 rounded-[4px] bg-white/10 flex items-center justify-center text-white/70 text-[10px] min-w-[18px] font-sans">
+                                <i data-lucide="arrow-up" class="w-2 h-2 stroke-[3px]"></i>
+                            </div>
+                            <div class="h-5 px-1.5 rounded-[4px] bg-white/10 flex items-center justify-center text-white/70 text-[10px] min-w-[18px] font-sans">D</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Settings Modal (Full Implementation) -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-[10000] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onclick="closeSettingsModal()"></div>
+        <div class="relative w-full max-w-[800px] h-[550px] bg-[#0f0f0f] rounded-[16px] border border-white/10 shadow-2xl flex overflow-hidden animate-zoom-in">
+             
+             <!-- Settings Sidebar -->
+             <div class="w-[240px] border-r border-white/5 p-4 flex flex-col gap-1">
+                <h2 class="text-[18px] font-semibold text-white mb-4 px-3">Configurações</h2>
+                
+                <button onclick="switchSettingsTab('conta')" id="tab-btn-conta" class="w-full h-[36px] flex items-center gap-3 px-3 rounded-lg transition-colors text-sm font-medium bg-[#2C2C2C] text-white">
+                    <i data-lucide="user" class="w-[18px] h-[18px]"></i>
+                    <span>Conta</span>
+                </button>
+                <button onclick="switchSettingsTab('aparencia')" id="tab-btn-aparencia" class="w-full h-[36px] flex items-center gap-3 px-3 rounded-lg transition-colors text-sm font-medium text-white/60 hover:bg-white/5 hover:text-white/90">
+                    <i data-lucide="palette" class="w-[18px] h-[18px]"></i>
+                    <span>Aparência</span>
+                </button>
+                <button onclick="switchSettingsTab('comportamento')" id="tab-btn-comportamento" class="w-full h-[36px] flex items-center gap-3 px-3 rounded-lg transition-colors text-sm font-medium text-white/60 hover:bg-white/5 hover:text-white/90">
+                    <i data-lucide="layout-template" class="w-[18px] h-[18px]"></i>
+                    <span>Comportamento</span>
+                </button>
+                <button onclick="switchSettingsTab('personalizar')" id="tab-btn-personalizar" class="w-full h-[36px] flex items-center gap-3 px-3 rounded-lg transition-colors text-sm font-medium text-white/60 hover:bg-white/5 hover:text-white/90">
+                    <i data-lucide="sliders-horizontal" class="w-[18px] h-[18px]"></i>
+                    <span>Personalizar</span>
+                </button>
+                <button onclick="switchSettingsTab('dados')" id="tab-btn-dados" class="w-full h-[36px] flex items-center gap-3 px-3 rounded-lg transition-colors text-sm font-medium text-white/60 hover:bg-white/5 hover:text-white/90">
+                    <i data-lucide="database" class="w-[18px] h-[18px]"></i>
+                    <span>Controle de dados</span>
+                </button>
+             </div>
+
+             <!-- Content Area -->
+             <div class="flex-1 flex flex-col relative bg-[#0f0f0f]">
+                 <button onclick="closeSettingsModal()" class="absolute top-4 right-4 p-1 text-white/50 hover:text-white transition-colors z-10"><i data-lucide="x" class="w-5 h-5"></i></button>
+                 
+                 <div class="flex-1 overflow-y-auto custom-scrollbar p-8" id="settings-content">
+                     <!-- Content Injected by JS -->
+                 </div>
+             </div>
+        </div>
+    </div>
+
+    <!-- Upgrade Modal -->
+    <div id="upgrade-modal" class="hidden fixed inset-0 z-[99999] flex items-center justify-center overflow-y-auto custom-scrollbar bg-[#050505]">
+         <button onclick="closeUpgradeModal()" class="absolute top-8 right-8 p-2 text-white/50 hover:text-white transition-colors z-50 scale-125 cursor-pointer"><i data-lucide="x" class="w-6 h-6"></i></button>
+         
+         <!-- Background Effects -->
+         <div class="fixed inset-0 pointer-events-none overflow-hidden">
+            <div class="absolute top-[-10%] left-[10%] w-[1000px] h-[1000px] bg-white/[0.04] rounded-full blur-[180px]"></div>
+            <div class="absolute bottom-[-10%] right-[10%] w-[900px] h-[900px] bg-blue-600/[0.04] rounded-full blur-[180px]"></div>
+         </div>
+
+         <div class="relative z-10 w-full max-w-[1600px] mx-auto px-6 py-20 flex flex-col items-center min-h-screen justify-center">
+            <!-- Header -->
+            <div class="text-center mb-14">
+                <h1 class="text-[56px] font-medium text-white tracking-tight mb-4 drop-shadow-2xl" id="upgrade-title">SuperGrok</h1>
+                <p class="text-white/80 text-[20px] font-medium leading-relaxed" id="upgrade-subtitle">
+                    Apresentando Grok 4.1<br/>
+                    <span class="text-white/40 text-[17px] font-normal mt-1 block">O modelo de IA mais poderoso</span>
+                </p>
+            </div>
+
+            <!-- Toggle -->
+            <div class="bg-white/[0.06] p-1.5 rounded-full flex items-center mb-16 border border-white/10 backdrop-blur-xl shadow-xl">
+                 <button onclick="switchUpgradePlan('individual')" id="btn-individual" class="px-10 py-3 rounded-full text-[16px] font-medium transition-all duration-300 bg-white/10 text-white shadow-md border border-white/5">Individual</button>
+                 <button onclick="switchUpgradePlan('business')" id="btn-business" class="px-10 py-3 rounded-full text-[16px] font-medium transition-all duration-300 text-white/50 hover:text-white/80">Empresas</button>
+            </div>
+
+            <!-- Cards Container -->
+            <div class="flex flex-wrap justify-center gap-8 w-full" id="upgrade-cards-container">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Annual Toggle -->
+            <div id="annual-toggle-container" class="mt-20 flex items-center gap-4 bg-black/20 px-6 py-3 rounded-full border border-white/5 backdrop-blur-sm">
+                <span class="text-white text-[16px] font-medium opacity-90">Economize com cobrança anual</span>
+                <button onclick="toggleAnnualBilling()" class="w-[56px] h-[32px] rounded-full flex items-center transition-colors duration-300 shrink-0 p-[3px] bg-white/20 hover:bg-white/30" id="annual-btn">
+                    <div class="w-[26px] h-[26px] rounded-full bg-black shadow-sm transition-transform duration-300 ease-out" id="annual-dot"></div>
+                </button>
+            </div>
+         </div>
+    </div>
+
+    <!-- Report Modal -->
+    <div id="report-modal" class="hidden fixed inset-0 z-[99999] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onclick="closeReportModal()"></div>
+        <div class="relative w-full max-w-[500px] bg-[#141414] rounded-[16px] border border-white/10 shadow-2xl overflow-hidden flex flex-col animate-zoom-in">
+            <div class="px-5 py-4 flex items-center justify-between border-b border-white/5">
+                <h2 class="text-[16px] font-bold text-white">Reportar um problema</h2>
+                <button onclick="closeReportModal()" class="text-white/50 hover:text-white transition-colors"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-5 space-y-5">
+                <div class="space-y-2">
+                    <label class="text-[13px] font-bold text-white/90">Tipo de feedback</label>
+                    <div class="relative">
+                        <select class="w-full h-[44px] bg-[#0a0a0a] border border-white/10 rounded-[8px] px-3 text-[14px] text-white/80 focus:border-white/30 focus:outline-none appearance-none cursor-pointer">
+                            <option>Selecionar tipo de relatório</option>
+                            <option>Bug / Erro</option>
+                            <option>Sugestão</option>
+                            <option>Conteúdo Inadequado</option>
+                            <option>Outro</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none"></i>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[13px] font-bold text-white/90">Seu feedback</label>
+                    <div class="relative">
+                        <textarea class="w-full h-[140px] bg-[#0a0a0a] border border-white/10 rounded-[8px] p-3 text-[14px] text-white/80 focus:border-white/30 focus:outline-none resize-none placeholder-white/30 block" placeholder="Por favor, descreva quaisquer problemas ou feedback que você tem para o Grok."></textarea>
+                        <div class="absolute bottom-3 right-3"><i data-lucide="maximize-2" class="w-3 h-3 text-white/30"></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="px-5 py-4 flex justify-between border-t border-white/5 bg-[#141414]">
+                <button onclick="closeReportModal()" class="px-5 py-2 rounded-[8px] border border-white/10 text-white/90 text-[13px] font-bold hover:bg-white/5 transition-colors">Cancelar</button>
+                <button onclick="closeReportModal(); alert('Enviado!');" class="px-5 py-2 rounded-[8px] bg-white text-black text-[13px] font-bold hover:bg-white/90 transition-colors">Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FAQ Modal -->
+    <div id="faq-modal" class="hidden fixed inset-0 z-[99999] flex items-center justify-center bg-[#0B0F14] overflow-y-auto custom-scrollbar">
+         <button onclick="closeFaqModal()" class="absolute top-6 right-6 p-2 text-white/50 hover:text-white transition-colors z-50 fixed"><i data-lucide="x" class="w-6 h-6"></i></button>
+         <div class="w-full max-w-[700px] px-4 py-16 min-h-screen flex flex-col animate-in fade-in duration-200">
+            <div class="mb-10">
+                <h1 class="text-[28px] font-semibold text-white mb-2">Grok Web FAQ</h1>
+                <p class="text-[13px] text-white/50">Updated on Sept 15, 2025</p>
+            </div>
+            <div class="prose prose-invert mb-12">
+                <p class="text-[14px] text-white/80 leading-relaxed mb-4">Welcome to the Grok Web FAQ page! Grok is designed to be a helpful, witty, and maximally truthful assistant, inspired by the Hitchhiker's Guide to the Galaxy and JARVIS from Iron Man. This FAQ focuses on Grok's Web features, capabilities, and how to make the most of them. For legal terms, privacy, or account issues, visit <a href="#" className="text-blue-400 hover:underline">x.ai/legal</a>.</p>
+                <p class="text-[14px] text-white/80 leading-relaxed">
+                    If your question isn't covered here, feel free to <a href="#" className="text-blue-400 hover:underline">ask Grok directly</a> or visit our <a href="#" className="text-blue-400 hover:underline">community forum</a>.
+                </p>
+            </div>
+            <div class="space-y-0 border-t border-white/10" id="faq-list">
+                <!-- Populated via JS for static preview -->
+            </div>
+            <div class="mt-12 pt-6 border-t border-white/10 text-[14px] text-white/70 flex items-center gap-1">
+                If you have more questions, <a href="#" class="text-blue-400 hover:underline inline-flex items-center gap-1">chat with Grok now! <i data-lucide="rocket" class="w-3 h-3"></i></a>
+            </div>
+         </div>
+    </div>
+
+    <!-- Shared Links Modal -->
+    <div id="shared-links-modal" class="hidden fixed inset-0 z-[99999] flex items-center justify-center bg-[#0B0F14] overflow-y-auto custom-scrollbar">
+        <button onclick="closeSharedLinksModal()" class="absolute top-6 right-6 p-2 text-white/50 hover:text-white transition-colors z-50 fixed"><i data-lucide="x" class="w-6 h-6"></i></button>
+        <div class="w-full max-w-[800px] px-4 py-16 min-h-screen flex flex-col animate-in fade-in duration-200">
+            <div class="mb-8">
+                <h1 class="text-[24px] font-semibold text-white mb-2">Conversas compartilhadas</h1>
+                <p class="text-[14px] text-white/50">Links compartilhados podem ser vistos por qualquer pessoa com o link.</p>
+            </div>
+            <div class="space-y-2" id="shared-links-list">
+                <!-- Populated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= JAVASCRIPT LOGIC ================= -->
+    <script>
+        // --- API Configuration ---
+        const API_KEY = "43ee999fbe039528c7b05caf95ca454ce4998152f52b2639b69d9425c0640fcd";
+        // Using "Rachel" voice ID as default
+        const VOICE_ID = "21m00Tcm4TlvDq8ikWAM"; 
+
+        let generationCount = 0;
+
+        // --- Audio Generation Logic ---
+        async function generateSpeech() {
+            const textArea = document.getElementById('prompt-textarea');
+            const text = textArea.value.trim();
+            if (!text) {
+                alert("Por favor, digite algum texto.");
+                return;
+            }
+
+            const btn = document.getElementById('generate-btn');
+            const originalBtnText = btn.innerHTML;
+            
+            // Set loading state
+            btn.innerHTML = '<div class="loader border-black/20 border-l-black"></div>';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`, {
+                    method: 'POST',
+                    headers: {
+                        'xi-api-key': API_KEY,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        model_id: "eleven_multilingual_v2",
+                        voice_settings: {
+                            stability: 0.5,
+                            similarity_boost: 0.75
+                        }
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail?.message || 'Erro na geração');
+                }
+
+                const audioBlob = await response.blob();
+                const audioUrl = URL.createObjectURL(audioBlob);
+                
+                generationCount++;
+                renderGenerationCard(audioUrl, generationCount);
+                updateFooterForResults();
+
+            } catch (error) {
+                console.error('Erro:', error);
+                alert('Falha ao gerar áudio: ' + error.message);
+            } finally {
+                // Reset button state
+                btn.innerHTML = originalBtnText;
+                btn.disabled = false;
+                lucide.createIcons();
+            }
+        }
+
+        function renderGenerationCard(audioUrl, index) {
+            const container = document.getElementById('generations-container');
+            const cardId = `gen-card-${index}`;
+            const audioId = `audio-${index}`;
+
+            // Show container if hidden
+            container.classList.remove('hidden');
+            container.classList.add('flex');
+
+            const div = document.createElement('div');
+            div.className = "generation-card animate-in fade-in slide-in-from-bottom-4";
+            div.id = cardId;
+            
+            // Create simplified visual waveform bars
+            let waveformHtml = '';
+            for(let i=0; i<25; i++) {
+                const height = Math.floor(Math.random() * 60) + 20; // 20% to 80%
+                waveformHtml += `<div class="waveform-bar h-[${height}%] flex-1"></div>`;
+            }
+
+            div.innerHTML = `
+                <div class="text-[13px] text-white/55 font-medium">Geração ${index}</div>
+                
+                <div class="flex items-center gap-[14px]">
+                    <!-- Player Button -->
+                    <button onclick="toggleAudio('${index}')" id="play-btn-${index}" class="w-[32px] h-[32px] rounded-full bg-white flex items-center justify-center hover:scale-105 transition-transform shrink-0">
+                        <i data-lucide="play" class="w-3 h-3 text-black ml-0.5 fill-black"></i>
+                    </button>
+                    
+                    <!-- Waveform Visual -->
+                    <div id="waveform-${index}" class="h-[24px] flex-1 flex items-center gap-[2px] px-1">
+                        ${waveformHtml}
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex items-center gap-1">
+                         <button class="p-[6px] rounded-[6px] text-white/80 hover:bg-white/[0.08] hover:text-white transition-colors" title="Copiar Link">
+                            <i data-lucide="link" class="w-[18px] h-[18px]"></i>
+                         </button>
+                         <a href="${audioUrl}" download="generation_${index}.mp3" class="p-[6px] rounded-[6px] text-white/80 hover:bg-white/[0.08] hover:text-white transition-colors" title="Baixar">
+                            <i data-lucide="download" class="w-[18px] h-[18px]"></i>
+                         </a>
+                    </div>
+                </div>
+
+                <audio id="${audioId}" src="${audioUrl}" onended="resetAudioUI('${index}')"></audio>
+            `;
+
+            // Prepend to show newest first
+            container.insertBefore(div, container.firstChild);
+            lucide.createIcons();
+        }
+
+        function toggleAudio(index) {
+            const audio = document.getElementById(`audio-${index}`);
+            const btn = document.getElementById(`play-btn-${index}`);
+            const waveform = document.getElementById(`waveform-${index}`);
+            const icon = btn.querySelector('svg'); // Get the lucide icon SVG
+
+            // Pause all others
+            document.querySelectorAll('audio').forEach(a => {
+                if(a.id !== `audio-${index}`) {
+                    a.pause();
+                    a.currentTime = 0;
+                    resetAudioUI(a.id.split('-')[1]);
+                }
+            });
+
+            if (audio.paused) {
+                audio.play();
+                // Replace Play with Pause icon manually since lucide.createIcons() is heavy
+                // Using simple innerHTML swap for performance in this specific interaction
+                btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+                waveform.classList.add('playing');
+            } else {
+                audio.pause();
+                btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 ml-0.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+                waveform.classList.remove('playing');
+            }
+        }
+
+        function resetAudioUI(index) {
+            const btn = document.getElementById(`play-btn-${index}`);
+            const waveform = document.getElementById(`waveform-${index}`);
+            if(btn) btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 ml-0.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+            if(waveform) waveform.classList.remove('playing');
+        }
+
+        function updateFooterForResults() {
+            const creditsIndicator = document.getElementById('credits-indicator');
+            const creditsText = document.getElementById('credits-text');
+            const enhanceBtn = document.getElementById('enhance-btn');
+
+            // Update Credits Style (Red Alert)
+            creditsIndicator.className = "w-2 h-2 rounded-full bg-red-500 border border-white/20"; // Red/White circle
+            creditsText.className = "text-[12px] font-medium text-[#ff4747]";
+            creditsText.innerText = "Restam 3.009 créditos"; // Simulate consumption
+
+            // Show Enhance Button
+            enhanceBtn.classList.remove('hidden');
+        }
+
+        // --- Slider Logic for Audio Interface ---
+        function updateSlider(el) {
+            const val = (el.value - el.min) / (el.max - el.min) * 100;
+            // Dynamically update background size to simulate filled track
+            // Updated colors to match ElevenLabs style (White fill, dark track)
+            el.style.background = `linear-gradient(to right, #ffffff 0%, #ffffff ${val}%, #2A2A2A ${val}%, #2A2A2A 100%)`;
+        }
+
+        // Initialize sliders on load
+        document.addEventListener('DOMContentLoaded', () => {
+            const sliders = document.querySelectorAll('.slider-input');
+            sliders.forEach(s => updateSlider(s));
+            
+            // Re-init icons just in case
+            lucide.createIcons();
+        });
+
+        // --- Right Panel Tab Logic ---
+        function switchPanelTab(tab) {
+            const btnSettings = document.getElementById('panel-tab-settings');
+            const btnHistory = document.getElementById('panel-tab-history');
+            const contentSettings = document.getElementById('panel-content-settings');
+            const contentHistory = document.getElementById('panel-content-history');
+
+            if (tab === 'settings') {
+                // Update Buttons
+                btnSettings.classList.remove('panel-tab-inactive', 'border-transparent');
+                btnSettings.classList.add('panel-tab-active', 'border-white');
+                
+                btnHistory.classList.add('panel-tab-inactive', 'border-transparent');
+                btnHistory.classList.remove('panel-tab-active', 'border-white');
+
+                // Update Content
+                contentSettings.classList.remove('hidden');
+                contentHistory.classList.add('hidden');
+            } else {
+                // Update Buttons
+                btnHistory.classList.remove('panel-tab-inactive', 'border-transparent');
+                btnHistory.classList.add('panel-tab-active', 'border-white');
+                
+                btnSettings.classList.add('panel-tab-inactive', 'border-transparent');
+                btnSettings.classList.remove('panel-tab-active', 'border-white');
+
+                // Update Content
+                contentHistory.classList.remove('hidden');
+                contentSettings.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        // --- Voice Selector Logic (New!) ---
+        function openVoiceSelector() {
+            // Hide main tabs and contents
+            document.getElementById('panel-tabs-header').classList.add('hidden');
+            document.getElementById('panel-content-settings').classList.add('hidden');
+            document.getElementById('panel-content-history').classList.add('hidden');
+            
+            // Show voice selector panel
+            const panel = document.getElementById('panel-content-voice-selection');
+            panel.classList.remove('hidden');
+            panel.classList.add('flex'); // Ensure it's flex for layout
+            lucide.createIcons();
+        }
+
+        function closeVoiceSelector() {
+            // Hide voice selector panel
+            const panel = document.getElementById('panel-content-voice-selection');
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+            
+            // Show tabs
+            document.getElementById('panel-tabs-header').classList.remove('hidden');
+            
+            // Restore previous active state (defaulting to settings logic here for simplicity, 
+            // or checking which tab button is active)
+            const isHistoryActive = document.getElementById('panel-tab-history').classList.contains('panel-tab-active');
+            if(isHistoryActive) {
+                document.getElementById('panel-content-history').classList.remove('hidden');
+            } else {
+                document.getElementById('panel-content-settings').classList.remove('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleVoiceCategoryDropdown() {
+            const dropdown = document.getElementById('voice-category-dropdown');
+            dropdown.classList.toggle('hidden');
+        }
+
+        // --- Model Selector Logic (New!) ---
+        function openModelSelector() {
+            // Hide tabs and other contents
+            document.getElementById('panel-tabs-header').classList.add('hidden');
+            document.getElementById('panel-content-settings').classList.add('hidden');
+            document.getElementById('panel-content-history').classList.add('hidden');
+            document.getElementById('panel-content-voice-selection').classList.add('hidden'); // Ensure voice is hidden
+
+            // Show model selector
+            const panel = document.getElementById('panel-content-model-selection');
+            panel.classList.remove('hidden');
+            panel.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeModelSelector() {
+            // Hide model selector
+            const panel = document.getElementById('panel-content-model-selection');
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+
+            // Show tabs
+            document.getElementById('panel-tabs-header').classList.remove('hidden');
+            // Show settings (default back)
+            document.getElementById('panel-content-settings').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // --- State & Data ---
+        const faqData = [
+            {q: "What is Grok?", a: "Grok is an AI modeled after the Hitchhiker's Guide to the Galaxy, so intended to answer almost anything and, far harder, even suggest what questions to ask!"},
+            {q: "What are Grok's key features?", a: "Real-time access to information via the X platform, long context window, image generation, and a sense of humor."},
+            {q: "What models power Grok, and what are their features?", a: "Grok is powered by Grok-1, a large language model developed by xAI. It has strong reasoning capabilities and a massive context window."},
+            {q: "Can Grok handle creative or specialized tasks?", a: "Yes, Grok excels at creative writing, coding, and complex problem-solving tasks."},
+            {q: "Does Grok have real-time search and how does it work?", a: "Yes, Grok integrates with X (formerly Twitter) to provide real-time information and stay up-to-date with current events."},
+            {q: "Can I customize Grok's responses?", a: "Yes, you can switch between 'Fun' and 'Regular' modes, and set system prompt preferences in settings."},
+            {q: "How does Grok handle mistakes or inaccuracies?", a: "Grok is designed to be maximally truthful but can still hallucinate. We encourage users to verify important information."},
+            {q: "How do shared links work?", a: "You can create public links to your conversations. Anyone with the link can view the chat history up to that point."},
+            {q: "Why can't I access my subscription on all my devices?", a: "Please check that you are signed into the same X account on all devices. If the issue persists, contact support."}
+        ];
+
+        const sharedLinksData = [
+            { title: 'Cumprimento Amigável à Noite', views: 0 },
+            { title: 'Amistosa saudação em português', views: 0 },
+            { title: 'Amistosa saudação em português', views: 0 },
+            { title: 'Cumprimento amigável em português', views: 0 },
+            { title: 'Labubu com Nutella: prompt detalhado', views: 0 },
+            { title: 'Labubu com Nutella: prompt detalhado', views: 0 },
+            { title: 'Labubu com Nutella: prompt detalhado', views: 0 },
+        ];
+
+        let upgradeState = { type: 'individual', isAnnual: false };
+        let activeSettingsTab = 'conta';
+        let settingsToggles = {
+            compactCode: false, showPreviews: false, starryBg: true,
+            autoScroll: true, sidebarEditor: true, notifyThinking: false,
+            enterToSend: false, richText: true,
+            improveModel: true, historyPersonalization: true
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderMenu();
+            renderUpgradeCards();
+            renderFaq();
+            renderSharedLinks();
+
+            // Initialize Search Shortcut
+            document.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                    e.preventDefault();
+                    openSearchModal();
+                }
+                if (e.key === 'Escape') {
+                    closeAllModals();
+                    // Also close voice selector on ESC if it's open
+                    if (!document.getElementById('panel-content-voice-selection').classList.contains('hidden')) {
+                         closeVoiceSelector();
+                    }
+                    // Also close model selector on ESC if it's open
+                    if (!document.getElementById('panel-content-model-selection').classList.contains('hidden')) {
+                         closeModelSelector();
+                    }
+                }
+            });
+        });
+
+        // --- Previous Logic (Sidebar, etc) preserved ---
+        const state = {
+            isCollapsed: false,
+            activeTab: 'tts', 
+        };
+        const menuItems = [
+            { id: 'chat', label: 'Bate-papo', icon: 'message-square' },
+            { id: 'image', label: 'Imagem', icon: 'image' },
+            { id: 'video', label: 'Vídeo', icon: 'video' },
+            { id: 'tts', label: 'Áudio & Fala', icon: 'audio-lines' }, 
+            { id: 'marketing', label: 'Marketing', icon: 'megaphone' },
+            { id: 'history', label: 'Histórico', icon: 'history' },
+        ];
+
+        function toggleSidebar() {
+            state.isCollapsed = !state.isCollapsed;
+            const sidebar = document.getElementById('s1');
+            const logoContainer = document.getElementById('logo-container');
+            const historySection = document.getElementById('history-section');
+            const sidebarFooter = document.getElementById('sidebar-footer');
+
+            if (state.isCollapsed) {
+                sidebar.classList.remove('w-[280px]');
+                sidebar.classList.add('w-[72px]');
+                historySection.classList.add('hidden');
+                logoContainer.classList.add('justify-center');
+                sidebarFooter.classList.remove('justify-between');
+                sidebarFooter.classList.add('justify-center', 'flex-col', 'pb-4', 'gap-4');
+                document.querySelectorAll('.sidebar-text').forEach(el => el.classList.add('hidden'));
+            } else {
+                sidebar.classList.add('w-[280px]');
+                sidebar.classList.remove('w-[72px]');
+                historySection.classList.remove('hidden');
+                logoContainer.classList.remove('justify-center');
+                sidebarFooter.classList.add('justify-between');
+                sidebarFooter.classList.remove('justify-center', 'flex-col', 'pb-4', 'gap-4');
+                document.querySelectorAll('.sidebar-text').forEach(el => el.classList.remove('hidden'));
+            }
+            renderMenu();
+            lucide.createIcons();
+        }
+
+        function renderMenu() {
+            const container = document.getElementById('main-menu');
+            container.innerHTML = '';
+            menuItems.forEach(item => {
+                const isActive = state.activeTab === item.id;
+                const btn = document.createElement('button');
+                let classes = `h-[36px] w-full flex items-center rounded-[10px] transition-all duration-100 ease-out group `;
+                if (state.isCollapsed) classes += `justify-center px-0 `;
+                else classes += `px-[12px] gap-[10px] `;
+                if (isActive) classes += `bg-sidebar-active text-white `;
+                else classes += `text-white/85 hover:bg-sidebar-hover `;
+                btn.className = classes;
+                btn.onclick = () => { state.activeTab = item.id; renderMenu(); };
+                let html = `<i data-lucide="${item.icon}" class="w-[18px] h-[18px] ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'} transition-opacity"></i>`;
+                if (!state.isCollapsed) html += `<span class="text-[14px] font-medium whitespace-nowrap">${item.label}</span>`;
+                btn.innerHTML = html;
+                container.appendChild(btn);
+            });
+            lucide.createIcons();
+        }
+
+        // --- Profile Menu Logic ---
+        function toggleProfileMenu(event) {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById('profile-menu');
+            const overlay = document.getElementById('profile-menu-overlay');
+            if (menu.classList.contains('hidden')) {
+                menu.classList.remove('hidden');
+                overlay.classList.remove('hidden');
+                setTimeout(() => { menu.classList.remove('opacity-0', 'translate-y-2'); }, 10);
+            } else {
+                menu.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => {
+                    menu.classList.add('hidden');
+                    overlay.classList.add('hidden');
+                    toggleHelpMenu(false);
+                }, 200);
+            }
+        }
+        
+        function toggleHelpMenu(forceState) {
+            const submenu = document.getElementById('help-submenu');
+            if (!submenu) return;
+            if (forceState !== undefined) {
+                if (forceState) submenu.classList.remove('hidden');
+                else submenu.classList.add('hidden');
+            } else {
+                submenu.classList.toggle('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        // --- Modals Open/Close Logic ---
+        function closeAllModals() {
+             document.getElementById('settings-modal').classList.add('hidden');
+             document.getElementById('upgrade-modal').classList.add('hidden');
+             document.getElementById('report-modal').classList.add('hidden');
+             document.getElementById('faq-modal').classList.add('hidden');
+             document.getElementById('shared-links-modal').classList.add('hidden');
+             document.getElementById('search-modal').classList.add('hidden');
+             document.getElementById('history-context-menu').classList.add('hidden');
+             document.getElementById('profile-menu').classList.add('hidden', 'opacity-0', 'translate-y-2');
+             document.getElementById('profile-menu-overlay').classList.add('hidden');
+        }
+
+        function openSettingsModal() { 
+            closeAllModals(); 
+            document.getElementById('settings-modal').classList.remove('hidden'); 
+            switchSettingsTab('conta'); // Default to Conta
+            lucide.createIcons(); 
+        }
+        function closeSettingsModal() { document.getElementById('settings-modal').classList.add('hidden'); }
+
+        function openUpgradeModal() { closeAllModals(); document.getElementById('upgrade-modal').classList.remove('hidden'); renderUpgradeCards(); lucide.createIcons(); }
+        function closeUpgradeModal() { document.getElementById('upgrade-modal').classList.add('hidden'); }
+
+        function openReportModal() { closeAllModals(); document.getElementById('report-modal').classList.remove('hidden'); lucide.createIcons(); }
+        function closeReportModal() { document.getElementById('report-modal').classList.add('hidden'); }
+
+        function openFaqModal() { closeAllModals(); document.getElementById('faq-modal').classList.remove('hidden'); lucide.createIcons(); }
+        function closeFaqModal() { document.getElementById('faq-modal').classList.add('hidden'); }
+
+        function openSharedLinksModal() { closeAllModals(); document.getElementById('shared-links-modal').classList.remove('hidden'); lucide.createIcons(); }
+        function closeSharedLinksModal() { document.getElementById('shared-links-modal').classList.add('hidden'); }
+
+        function openSearchModal() { 
+            closeAllModals(); 
+            document.getElementById('search-modal').classList.remove('hidden'); 
+            document.getElementById('search-input').focus();
+            lucide.createIcons(); 
+        }
+        function closeSearchModal() { document.getElementById('search-modal').classList.add('hidden'); }
+
+        // --- History Context Menu Logic ---
+        function openHistoryContextMenu(event, id) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            // Close other open menus first
+            closeAllModals(); 
+            
+            const menu = document.getElementById('history-context-menu');
+            const btn = event.currentTarget;
+            const rect = btn.getBoundingClientRect();
+            
+            // Position menu to the right of the button
+            menu.style.top = `${rect.top - 10}px`;
+            menu.style.left = `${rect.right + 5}px`;
+            
+            menu.classList.remove('hidden');
+            
+            // Add one-time click listener to close when clicking outside
+            setTimeout(() => {
+                document.addEventListener('click', closeHistoryContextMenu);
+            }, 10);
+        }
+
+        function closeHistoryContextMenu() {
+            const menu = document.getElementById('history-context-menu');
+            menu.classList.add('hidden');
+            document.removeEventListener('click', closeHistoryContextMenu);
+        }
+
+        // --- Settings Modal Logic (FULL) ---
+        function switchSettingsTab(tabName) {
+            activeSettingsTab = tabName;
+            
+            // Update Sidebar Buttons
+            const tabs = ['conta', 'aparencia', 'comportamento', 'personalizar', 'dados'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tabName) {
+                    btn.className = "w-full h-[36px] flex items-center gap-3 px-3 rounded-lg transition-colors text-sm font-medium bg-[#2C2C2C] text-white";
+                } else {
+                    btn.className = "w-full h-[36px] flex items-center gap-3 px-3 rounded-lg transition-colors text-sm font-medium text-white/60 hover:bg-white/5 hover:text-white/90";
+                }
+            });
+
+            renderSettingsContent();
+            lucide.createIcons();
+        }
+
+        function toggleSetting(key) {
+            settingsToggles[key] = !settingsToggles[key];
+            renderSettingsContent(); // Re-render to update switch visual
+            lucide.createIcons();
+        }
+
+        function renderSettingsContent() {
+            const container = document.getElementById('settings-content');
+            let html = '';
+
+            if (activeSettingsTab === 'conta') {
+                html = `
+                    <div class="space-y-6">
+                        <!-- Profile Row -->
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-4">
+                                <div class="w-10 h-10 rounded-full bg-[#32D657] flex items-center justify-center text-black font-bold">N</div>
+                                <div>
+                                    <div class="text-white font-medium">Nicolas Augusto</div>
+                                    <div class="text-white/50 text-sm">tiktokspfsss@gmail.com</div>
+                                </div>
+                            </div>
+                            <button class="px-4 py-1.5 rounded-[8px] border border-white/20 text-white/90 text-sm font-medium hover:bg-white/5 transition-colors">Gerenciar</button>
+                        </div>
+                        <!-- SuperGrok -->
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded flex items-center justify-center bg-white/5 text-white/70"><i data-lucide="zap" class="w-[18px] h-[18px]"></i></div>
+                                <span class="text-white font-medium">Assine o SuperGrok</span>
+                            </div>
+                            <button class="px-4 py-1.5 rounded-[8px] border border-white/20 text-white/90 text-sm font-medium hover:bg-white/5 transition-colors">Upgrade</button>
+                        </div>
+                         <!-- X Account -->
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded flex items-center justify-center bg-white/5 text-white/70 font-serif">𝕏</div>
+                                <span class="text-white font-medium flex items-center gap-2">Conta 𝕏 <span class="text-white/30 text-xs">↻</span></span>
+                            </div>
+                            <button class="px-4 py-1.5 rounded-[8px] border border-white/20 text-white/90 text-sm font-medium hover:bg-white/5 transition-colors">Conectar</button>
+                        </div>
+                        <!-- Language -->
+                        <div class="flex items-center justify-between">
+                            <span class="text-white font-medium">Idioma <span class="text-white/50 text-sm">文A</span></span>
+                            <button class="px-4 py-1.5 rounded-[8px] border border-white/20 text-white/90 text-sm font-medium hover:bg-white/5 transition-colors">Mudar</button>
+                        </div>
+                        <div class="pt-8 pb-4 text-center">
+                            <p class="text-xs text-white/20 font-mono">2c3db77f-b3f4-417b-9a62-a9022dc77508</p>
+                        </div>
+                    </div>
+                `;
+            } else if (activeSettingsTab === 'aparencia') {
+                html = `
+                    <div class="space-y-8">
+                        <div class="grid grid-cols-3 gap-4">
+                             <button class="h-[80px] rounded-xl border border-white/10 text-white/50 hover:border-white/20 flex flex-col items-center justify-center gap-2 transition-all bg-transparent"><i data-lucide="sun" class="w-5 h-5"></i><span class="text-sm font-medium">Claro</span></button>
+                             <button class="h-[80px] rounded-xl border border-white/10 text-white/50 hover:border-white/20 flex flex-col items-center justify-center gap-2 transition-all bg-transparent"><i data-lucide="moon" class="w-5 h-5"></i><span class="text-sm font-medium">Escuro</span></button>
+                             <button class="h-[80px] rounded-xl border border-white/20 text-white bg-white/10 flex flex-col items-center justify-center gap-2 transition-all"><i data-lucide="monitor" class="w-5 h-5"></i><span class="text-sm font-medium">Sistema</span></button>
+                        </div>
+                        <div class="space-y-6">
+                            ${renderToggleRow('Compactar blocos de código com linhas longas', 'compactCode')}
+                            ${renderToggleRow('Mostrar prévias de conversas no histórico', 'showPreviews')}
+                            ${renderToggleRow('Habilitar Fundo Estrelado', 'starryBg')}
+                        </div>
+                    </div>
+                `;
+            } else if (activeSettingsTab === 'comportamento') {
+                html = `
+                    <div class="space-y-6">
+                        ${renderToggleRow('Ativar rolagem automática', 'autoScroll')}
+                        ${renderToggleRow('Ativar o Editor da barra lateral para código e documentos', 'sidebarEditor')}
+                        ${renderToggleRow('Notificar quando o Grok terminar de pensar', 'notifyThinking')}
+                        <div class="h-px bg-white/5 my-4"></div>
+                        ${renderToggleRow('Exigir Cmd+Enter para Enviar', 'enterToSend', 'Quando ativado, pressione Cmd+Enter (ou Ctrl+Enter) para enviar. Digite irá adicionar uma nova linha.')}
+                        ${renderToggleRow('Habilitar Editor de Rich Text', 'richText', 'Ativar blocos e listas de código na barra de consulta')}
+                    </div>
+                `;
+            } else if (activeSettingsTab === 'personalizar') {
+                html = `
+                    <div class="space-y-6">
+                         <h3 class="text-white text-sm font-medium">Personalizar a resposta do Grok</h3>
+                         <div class="grid grid-cols-2 gap-4">
+                            ${renderToneCard('Custom', 'Responds to you as you please.')}
+                            ${renderToneCard('Conciso', 'Responde de forma breve e direta.')}
+                            ${renderToneCard('Formal', 'Responde em um tom formal.')}
+                            ${renderToneCard('Socrático', 'Responde de uma forma que ajuda a aprender.')}
+                         </div>
+                         <div class="flex gap-3 p-4 rounded-lg bg-transparent text-white/60 text-sm items-start mt-4">
+                            <i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
+                            <p>Selecione uma instrução pré-definida acima para personalizar as respostas do Grok.</p>
+                         </div>
+                    </div>
+                `;
+            } else if (activeSettingsTab === 'dados') {
+                html = `
+                    <div class="space-y-8">
+                         ${renderToggleRow('Melhorar o modelo', 'improveModel', 'Ao permitir que seus dados sejam usados para treinar nossos modelos, você ajuda a melhorar sua própria experiência e a qualidade do modelo para todos os usuários. Tomamos medidas para garantir que sua privacidade seja protegida durante o processo.')}
+                         ${renderToggleRow('Personalize o Grok com seu histórico de conversas', 'historyPersonalization', 'Permitir que Grok lembre os detalhes das suas conversas anteriores. Você pode excluir conversas individuais para esquecer os detalhes associados. Os chats privados nunca são armazenados.', 'beta')}
+                         
+                         <div class="p-4 rounded-xl border border-white/10 bg-white/[0.02]">
+                            <div class="flex items-center gap-3 mb-3">
+                                <i data-lucide="database" class="w-4 h-4 text-white/60"></i>
+                                <span class="text-white font-medium text-sm">Uso do Armazenamento</span>
+                            </div>
+                            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                                <div class="w-[1%] h-full bg-white/40"></div>
+                            </div>
+                         </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function renderToggleRow(label, key, subtext = '', badge = '') {
+            const isActive = settingsToggles[key];
+            return `
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex flex-col gap-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-white text-sm font-medium">${label}</span>
+                            ${badge ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-white text-black font-bold uppercase">${badge}</span>` : ''}
+                        </div>
+                        ${subtext ? `<p class="text-white/50 text-xs leading-relaxed max-w-[500px]">${subtext}</p>` : ''}
+                    </div>
+                    <button 
+                        onclick="toggleSetting('${key}')"
+                        class="w-11 h-6 rounded-full flex items-center transition-colors duration-200 shrink-0 ${isActive ? 'bg-white justify-end' : 'bg-white/20 justify-start'}"
+                    >
+                        <div class="w-5 h-5 rounded-full bg-black shadow-sm mx-0.5 transition-transform ${!isActive ? 'opacity-80' : ''}"></div>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderToneCard(title, desc) {
+             return `
+                <button class="text-left p-4 rounded-xl border border-white/10 hover:bg-white/5 transition-colors h-[80px] flex flex-col justify-center">
+                    <span class="text-white text-sm font-medium block mb-1">${title}</span>
+                    <span class="text-white/50 text-xs block">${desc}</span>
+                </button>
+             `;
+        }
+
+        // --- Render Logic for New Modals ---
+        function renderFaq() {
+            const container = document.getElementById('faq-list');
+            container.innerHTML = '';
+            faqData.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = "py-5 border-b border-white/10 cursor-pointer group";
+                div.onclick = () => {
+                    const ans = document.getElementById(`faq-ans-${idx}`);
+                    const chevron = document.getElementById(`faq-chevron-${idx}`);
+                    if (ans.style.maxHeight && ans.style.maxHeight !== '0px') {
+                        ans.style.maxHeight = '0px';
+                        ans.style.opacity = '0';
+                        ans.style.marginTop = '0';
+                        chevron.classList.remove('rotate-90');
+                    } else {
+                        ans.style.maxHeight = '500px';
+                        ans.style.opacity = '1';
+                        ans.style.marginTop = '12px';
+                        chevron.classList.add('rotate-90');
+                    }
+                };
+                div.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-[15px] font-medium text-white group-hover:text-white/90">${item.q}</span>
+                        <i id="faq-chevron-${idx}" data-lucide="chevron-right" class="w-4 h-4 text-white/50 transition-transform duration-300"></i>
+                    </div>
+                    <div id="faq-ans-${idx}" class="text-white/70 text-[14px] leading-relaxed overflow-hidden transition-all duration-300 ease-out max-h-0 opacity-0 mt-0">
+                        ${item.a}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderSharedLinks() {
+            const container = document.getElementById('shared-links-list');
+            container.innerHTML = '';
+            sharedLinksData.forEach((link, idx) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-4 rounded-[12px] bg-[#141414] border border-white/5 hover:bg-white/[0.02] transition-colors group animate-in fade-in slide-in-from-bottom-2";
+                div.innerHTML = `
+                    <span class="text-[14px] font-bold text-white">${link.title}</span>
+                    <div class="flex items-center gap-4">
+                        <span class="text-[13px] text-white/40 font-medium">Vista ${link.views}</span>
+                        <button onclick="this.parentElement.parentElement.remove()" class="px-3 py-1.5 rounded-[8px] border border-white/10 text-white/70 text-[12px] font-medium hover:bg-white/10 hover:text-white transition-colors">
+                            Cancelar compartilhamento
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // --- Full Upgrade Modal Logic for Static Preview ---
+        function switchUpgradePlan(type) {
+            upgradeState.type = type;
+            renderUpgradeCards();
+            lucide.createIcons();
+        }
+
+        function toggleAnnualBilling() {
+            upgradeState.isAnnual = !upgradeState.isAnnual;
+            const btn = document.getElementById('annual-btn');
+            const dot = document.getElementById('annual-dot');
+            if(upgradeState.isAnnual) {
+                btn.classList.remove('bg-white/20', 'hover:bg-white/30');
+                btn.classList.add('bg-white');
+                dot.classList.remove('translate-x-0');
+                dot.classList.add('translate-x-[24px]');
+            } else {
+                btn.classList.add('bg-white/20', 'hover:bg-white/30');
+                btn.classList.remove('bg-white');
+                dot.classList.add('translate-x-0');
+                dot.classList.remove('translate-x-[24px]');
+            }
+        }
+
+        function renderUpgradeCards() {
+            const title = document.getElementById('upgrade-title');
+            const subtitle = document.getElementById('upgrade-subtitle');
+            const btnInd = document.getElementById('btn-individual');
+            const btnBus = document.getElementById('btn-business');
+            const container = document.getElementById('upgrade-cards-container');
+            const annualToggle = document.getElementById('annual-toggle-container');
+
+            if (upgradeState.type === 'individual') {
+                title.textContent = 'SuperGrok';
+                subtitle.innerHTML = `Apresentando Grok 4.1<br/><span class="text-white/40 text-[17px] font-normal mt-1 block">O modelo de IA mais poderoso</span>`;
+                btnInd.className = "px-10 py-3 rounded-full text-[16px] font-medium transition-all duration-300 bg-white/10 text-white shadow-md border border-white/5";
+                btnBus.className = "px-10 py-3 rounded-full text-[16px] font-medium transition-all duration-300 text-white/50 hover:text-white/80";
+                annualToggle.style.display = 'flex';
+
+                container.innerHTML = `
+                    <!-- Basic -->
+                    <div class="relative w-[420px] rounded-[24px] p-8 border border-white/5 bg-[#161616] flex flex-col hover:border-white/15 hover:bg-[#181818] hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                         <div class="mb-8">
+                            <div class="text-[15px] font-bold text-white/70 mb-2">Básico</div>
+                            <div class="text-[42px] font-bold text-white leading-tight tracking-tight">Free</div>
+                         </div>
+                         <button class="w-full h-[52px] rounded-full text-[16px] font-bold transition-all mb-10 tracking-wide bg-transparent border border-white/10 text-white/50 cursor-default">Plano atual</button>
+                         <div class="flex flex-col gap-5">
+                            ${featItem('check', 'Acesso limitado a modelos de bate-papo')}
+                            ${featItem('info', 'Memória de contexto limitada')}
+                            ${featItem('check', 'Modelo de imagens Aurora')}
+                            ${featItem('audio-lines', 'Acesso à Voz')}
+                            ${featItem('folder', 'Projetos')}
+                            ${featItem('alarm-clock', 'Tarefas')}
+                         </div>
+                    </div>
+
+                     <!-- SuperGrok -->
+                    <div class="relative w-[420px] rounded-[24px] p-8 border border-white/15 bg-[#1A1A1A] flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.3)] z-10 scale-105 transition-all duration-300">
+                         <span class="absolute top-6 right-6 bg-white/10 text-white text-[12px] font-bold px-3 py-1.5 rounded-[8px] tracking-wide border border-white/5">Populares</span>
+                         <div class="mb-8">
+                            <div class="text-[15px] font-bold text-white/70 mb-2">SuperGrok</div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-[42px] font-bold text-white tracking-tight">$ 30,00</span>
+                                <span class="text-[15px] text-white/50 font-medium">USD/month</span>
+                            </div>
+                         </div>
+                         <button class="w-full h-[52px] rounded-full text-[16px] font-bold transition-all mb-10 tracking-wide bg-white text-black hover:bg-white/90 shadow-[0_0_20px_rgba(255,255,255,0.15)]">Atualize para o SuperGrok</button>
+                         <div class="flex flex-col gap-5">
+                            ${featItem('check', 'Acesso aumentado a Grok 4.1', 'Melhoria de recursos de raciocínio e pesquisa')}
+                            ${featItem('check', 'Maior acesso a Grok 3')}
+                            ${featItem('info', 'Memória estendida 128.000 tokens')}
+                            ${featItem('audio-lines', 'Acesso prioritário à voz')}
+                            ${featItem('image', 'Modelo de imagens Imagine')}
+                            ${featItem('bot', 'Companheiros Ani e Valentine')}
+                            ${featItem('plus', 'Tudo no Básico', '', true)}
+                         </div>
+                    </div>
+
+                     <!-- Heavy -->
+                    <div class="relative w-[420px] rounded-[24px] p-8 border border-white/5 bg-[#161616] flex flex-col hover:border-white/15 hover:bg-[#181818] hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                         <div class="mb-8">
+                            <div class="text-[15px] font-bold text-white/70 mb-2">SuperGrok Heavy</div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-[42px] font-bold text-white tracking-tight">$ 300,00</span>
+                                <span class="text-[15px] text-white/50 font-medium">USD/month</span>
+                            </div>
+                         </div>
+                         <button class="w-full h-[52px] rounded-full text-[16px] font-bold transition-all mb-10 tracking-wide bg-white text-black hover:bg-white/90 shadow-[0_0_20px_rgba(255,255,255,0.15)]">Atualizar para Heavy</button>
+                         <div class="flex flex-col gap-5">
+                            ${featItem('zap', 'Prévia exclusiva de Grok 4 Heavy')}
+                            ${featItem('check', 'Acesso estendido a Grok 4.1')}
+                            ${featItem('check', 'Acesso ilimitado ao Grok 3')}
+                            ${featItem('info', 'Maior memória 256.000 tokens')}
+                            ${featItem('flask-conical', 'Acesso antecipado a novos recursos')}
+                            ${featItem('plus', 'Tudo do SuperGrok', '', true)}
+                         </div>
+                    </div>
+                `;
+
+            } else {
+                title.textContent = 'Grok Business';
+                subtitle.innerHTML = `Desperte o gênio coletivo<br/><span class="text-white/40 text-[17px] font-normal mt-1 block">Amplie a inteligência por toda a sua organização</span>`;
+                btnBus.className = "px-10 py-3 rounded-full text-[16px] font-medium transition-all duration-300 bg-white/10 text-white shadow-md border border-white/5";
+                btnInd.className = "px-10 py-3 rounded-full text-[16px] font-medium transition-all duration-300 text-white/50 hover:text-white/80";
+                annualToggle.style.display = 'none';
+
+                container.innerHTML = `
+                     <!-- Business -->
+                    <div class="relative w-[420px] rounded-[24px] p-8 border border-white/5 bg-[#161616] flex flex-col hover:border-white/15 hover:bg-[#181818] hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                         <div class="mb-8">
+                            <div class="text-[15px] font-bold text-white/70 mb-2">Grok Business</div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-[42px] font-bold text-white tracking-tight">$ 30,00</span>
+                                <span class="text-[15px] text-white/50 font-medium">USD/seat</span>
+                            </div>
+                         </div>
+                         <button class="w-full h-[52px] rounded-full text-[16px] font-bold transition-all mb-10 tracking-wide bg-white text-black hover:bg-white/90 shadow-[0_0_20px_rgba(255,255,255,0.15)]">Criar uma equipe</button>
+                         <div class="flex flex-col gap-5">
+                            ${featItem('sparkles', 'Tudo do SuperGrok')}
+                            ${featItem('users', 'Compartilhamento e colaboração')}
+                            ${featItem('credit-card', 'Cobrança e faturas centralizadas')}
+                            ${featItem('users', 'Equipe avançada + gerenciamento de assentos')}
+                            ${featItem('line-chart', 'Relatório e análise do usuário')}
+                            ${featItem('globe', 'Verificação de domínio')}
+                            ${featItem('shield', 'Excluído do treinamento por padrão')}
+                            ${featItem('plus', 'Mais', '', true)}
+                         </div>
+                    </div>
+
+                     <!-- Enterprise -->
+                    <div class="relative w-[420px] rounded-[24px] p-8 border border-white/5 bg-[#161616] flex flex-col hover:border-white/15 hover:bg-[#181818] hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                         <div class="mb-8">
+                            <div class="text-[15px] font-bold text-white/70 mb-2">Empresarial</div>
+                            <div class="text-[42px] font-bold text-white leading-tight tracking-tight">Let's Talk</div>
+                         </div>
+                         <button class="w-full h-[52px] rounded-full text-[16px] font-bold transition-all mb-10 tracking-wide bg-white text-black hover:bg-white/90 shadow-[0_0_20px_rgba(255,255,255,0.15)]">Entre em contato</button>
+                         <div class="flex flex-col gap-5">
+                            ${featItem('infinity', 'Usuários ilimitados')}
+                            ${featItem('log-in', 'Logon único (SSO)')}
+                            ${featItem('refresh-cw', 'Sincronização de diretório (SCIM)')}
+                            ${featItem('lock', 'Controle de acesso baseado em funções')}
+                            ${featItem('clock', 'Retenção de dados personalizados')}
+                            ${featItem('network', 'Estruturas organizacionais flexíveis')}
+                            ${featItem('globe', 'Integração dedicada e suporte')}
+                            ${featItem('plus', 'Mais', '', true)}
+                         </div>
+                    </div>
+                `;
+            }
+        }
+
+        function featItem(icon, text, subtext = '', isPlus = false) {
+            let iconHtml = '';
+            if (isPlus) {
+                iconHtml = `<span class="text-white/60 text-[18px] font-medium mt-[-3px] w-[20px] text-center">+</span>`;
+            } else {
+                iconHtml = `<i data-lucide="${icon}" class="w-[20px] h-[20px] text-white/40 shrink-0 mt-0.5"></i>`;
+            }
+            
+            let subtextHtml = '';
+            if(subtext) subtextHtml = `<span class="text-[13px] text-white/50 mt-1.5 leading-snug font-medium block">${subtext}</span>`;
+
+            return `
+                <div class="flex items-start gap-4">
+                    ${iconHtml}
+                    <div class="flex flex-col">
+                        <span class="text-[15px] leading-snug ${isPlus ? 'text-white/70' : 'text-white/90 font-medium'}">${text}</span>
+                        ${subtextHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+    </script>
+</body>
+</html>

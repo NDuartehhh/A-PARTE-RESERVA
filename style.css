@@ -1,0 +1,144 @@
+/* Fonte padrão */
+body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    background: #000;
+}
+
+/* ===== SIDEBAR PRINCIPAL ===== */
+.sidebar {
+    width: 280px;
+    height: 100vh;
+    background: #0B0F14;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    color: rgba(255,255,255,0.92);
+    border-right: 1px solid rgba(255,255,255,0.10);
+    backdrop-filter: blur(8px);
+}
+
+/* ===== LOGO ===== */
+.sidebar-logo {
+    padding: 8px 0;
+}
+
+.sidebar-logo span {
+    font-size: 26px;
+    opacity: .85;
+}
+
+/* ===== BUSCA ===== */
+.sidebar-search {
+    height: 40px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    margin: 8px 0 18px;
+}
+
+.sidebar-search input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: rgba(255,255,255,0.75);
+    font-size: 14px;
+}
+
+.search-icon {
+    opacity: .60;
+    font-size: 18px;
+}
+
+/* ===== MENU PRINCIPAL ===== */
+.sidebar-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 12px;
+}
+
+.menu-item {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    border-radius: 10px;
+    cursor: default;
+}
+
+.menu-item span.material-symbols-outlined {
+    opacity: .80;
+    font-size: 20px;
+}
+
+.menu-label {
+    font-size: 14px;
+    opacity: .88;
+}
+
+/* ===== HISTÓRICO ===== */
+.sidebar-history {
+    flex: 1;
+    margin-top: 10px;
+    overflow: hidden; /* versão estática */
+}
+
+/* Separadores ("Hoje", "Ontem", etc) */
+.history-separator {
+    font-size: 11px;
+    color: rgba(255,255,255,0.53);
+    margin-top: 18px;
+    margin-bottom: 6px;
+    padding-left: 12px;
+    letter-spacing: .8px;
+    text-transform: uppercase;
+}
+
+/* Itens do histórico */
+.history-item {
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+
+    color: rgba(255,255,255,0.88);
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ===== FOOTER ===== */
+.sidebar-footer {
+    height: 50px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 4px;
+}
+
+/* Avatar */
+.avatar {
+    width: 28px;
+    height: 28px;
+    background: #32D657;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    font-weight: 600;
+    color: black;
+}
+
+/* Minimizar */
+.minimize-icon {
+    font-size: 16px;
+    opacity: 0.85;
+}

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fluidity - Web3 On-Ramp & Gather</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- GSAP Packages -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000;
+            margin: 0;
+            overflow-x: hidden;
+            width: 100%;
+        }
+
+        /* --- Common Utilities --- */
+        .glow-text-white { text-shadow: 0 0 20px rgba(255, 255, 255, 0.3); }
+        .btn-glow-white { box-shadow: 0 0 15px rgba(255, 255, 255, 0.4); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* --- Section 1: Hero --- */
+        #hero-section {
+            height: 100vh;
+            width: 100%;
+            position: fixed; /* Pinned by CSS initially/conceptually, handled by ScrollTrigger usually, but fixed works best for curtain reveal underneath */
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+
+        .tech-ring {
+            width: 100%; height: 100%; border-radius: 50%;
+            background: radial-gradient(circle at 50% 0%, transparent 40%, rgba(50, 100, 255, 0.1) 60%, #2563eb 70%, rgba(100, 200, 255, 0.8) 72%, transparent 75%);
+            box-shadow: 0 -20px 100px rgba(37, 99, 235, 0.3);
+            filter: blur(2px);
+            position: relative;
+        }
+        .tech-ring::after {
+            content: ''; position: absolute; top: 18%; left: 50%; transform: translateX(-50%);
+            width: 70%; height: 2px;
+            background: linear-gradient(90deg, transparent, #60a5fa, #ffffff, #60a5fa, transparent);
+            box-shadow: 0 0 20px #60a5fa; opacity: 0.8; border-radius: 50%;
+        }
+        
+        /* Floating Animation */
+        .floating { animation: float 6s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+
+        /* --- Section 2: Gather (Curtain Reveal) --- */
+        #gather-wrapper {
+            /* This wrapper creates the scrollable space */
+            height: 200vh; 
+            position: relative;
+            z-index: 10;
+            pointer-events: none; /* Let clicks pass through to fixed hero initially */
+        }
+
+        #gather-section {
+            position: fixed; /* Starts fixed off-screen or handled by GSAP */
+            top: 0; left: 0;
+            width: 100%; height: 100vh;
+            background-color: #050506;
+            z-index: 20;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            overflow: hidden;
+            transform: translateY(100%); /* Initial State: Hidden below */
+            pointer-events: auto;
+            will-change: transform;
+        }
+
+        /* Circular Ring Container */
+        .ring-container {
+            position: absolute;
+            left: 50%;
+            /* Top is set dynamically in JS to push center below screen */
+            width: 0; height: 0; /* The container is just a center point */
+            display: flex; align-items: center; justify-content: center;
+            pointer-events: none; /* Let clicks pass to buttons */
+        }
+
+        .gather-card {
+            position: absolute;
+            /* Dimensions set via class, but defaults here */
+            width: 150px; height: 150px;
+            border-radius: 30px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform-origin: center center;
+            will-change: transform;
+            /* Backface visibility hidden to prevent flickering */
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        
+        .gather-card img {
+            width: 100%; height: 100%; object-fit: cover;
+            transform: scale(1.01); /* Prevent pixel bleeding */
+        }
+
+        /* Typography & Buttons */
+        .gather-title {
+            font-family: 'Manrope', sans-serif;
+            font-weight: 700;
+            letter-spacing: -1.5px;
+            line-height: 1.1;
+        }
+        
+        .cta-btn {
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .cta-btn:hover { transform: scale(1.04); box-shadow: 0 0 25px rgba(255,255,255,0.4); }
+        .cta-btn:active { transform: scale(0.94); }
+
+        .arrow-circle {
+            transition: all 0.3s ease;
+        }
+        .arrow-circle:hover { transform: scale(1.06); background-color: #222; }
+
+        /* Corner Icon */
+        .corner-badge {
+            backdrop-filter: blur(10px);
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body class="no-scrollbar">
+
+    <!-- WRAPPER GERAL PARA SCROLLTRIGGER -->
+    <div id="page-wrapper">
+
+        <!-- SECTION 1: HERO (FIXED BACKGROUND) -->
+        <section id="hero-section" class="flex flex-col items-center bg-cover bg-center" style="background-image: url('bolas.jpeg');">
+            <div class="absolute inset-0 bg-gradient-to-b from-[#0f172a]/80 via-[#020617]/70 to-[#000000]/90 z-0"></div>
+            
+            <!-- Hero Content (Simplified for context) -->
+            <nav class="relative w-full flex justify-between items-center px-8 py-8 md:px-12 md:py-10 z-20">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 flex items-center justify-center bg-white text-black rounded md:rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
+                    </div>
+                    <span class="text-white font-medium text-lg">Fluidity</span>
+                </div>
+                <button class="bg-white text-black px-6 py-[9px] rounded-full text-[14px] font-medium btn-glow-white">Connect</button>
+            </nav>
+
+            <main class="relative flex flex-col items-center justify-center flex-grow z-10 w-full px-4 mt-[-60px]">
+                <h1 class="text-4xl md:text-[52px] font-bold text-white text-center leading-[1.2] mb-7 glow-text-white">
+                    Supercharge Your Web 3 <br /> Venture with the Best On Ramp
+                </h1>
+                <div class="flex items-center gap-4 mt-8">
+                    <button class="bg-white text-black px-7 py-[14px] rounded-full text-[15px] font-medium btn-glow-white">Connect</button>
+                </div>
+            </main>
+            
+            <!-- Tech Ring Decoration -->
+            <div class="absolute bottom-[-35vh] left-1/2 -translate-x-1/2 w-full h-[80vh] pointer-events-none z-10">
+                <div class="tech-ring"></div>
+            </div>
+        </section>
+
+        <!-- GHOST SCROLL SPACER -->
+        <div style="height: 100vh; width: 100%;"></div> <!-- Espaço para a primeira section -->
+        <div style="height: 150vh; width: 100%;" id="scroll-trigger-spacer"></div> <!-- Espaço para ativar o trigger -->
+
+        <!-- SECTION 2: GATHER (THE CURTAIN) -->
+        <section id="gather-section">
+            
+            <!-- 1. THE INFINITE ROTATING ARC -->
+            <!-- O JS irá preencher este container e posicioná-lo -->
+            <div class="ring-container" id="ring-container">
+                <!-- Cards Injected via JS -->
+            </div>
+
+            <!-- 2. CENTER CONTENT -->
+            <div class="relative z-30 flex flex-col items-center text-center mt-[15vh] pointer-events-none"> 
+                <!-- Margin Top ajustada para ficar abaixo do arco -->
+                
+                <h2 class="gather-title text-white text-[50px] md:text-[60px] mb-6 drop-shadow-2xl">
+                    Gather here
+                </h2>
+                
+                <p class="text-white/70 text-[16px] md:text-[19px] max-w-[540px] leading-relaxed mb-10 px-4 font-medium">
+                    Our platform is currently in beta and invite-only.<br>
+                    Request an invite now to receive a link to create your account.
+                </p>
+
+                <button class="cta-btn pointer-events-auto w-[180px] h-[52px] bg-white text-black rounded-full text-[17px] font-semibold flex items-center justify-center">
+                    Join Gather
+                </button>
+            </div>
+
+            <!-- 3. RIGHT SIDE NAVIGATION ARROW -->
+            <div class="absolute right-[5%] top-1/2 -translate-y-1/2 z-40 hidden md:block">
+                <button class="arrow-circle w-[72px] h-[72px] bg-[#1A1A1A] rounded-full flex items-center justify-center cursor-pointer border border-white/5">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="white" class="w-8 h-8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 4. BOTTOM RIGHT ICON -->
+            <div class="absolute bottom-10 right-10 z-40 corner-badge w-[52px] h-[52px] rounded-full flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="white" class="w-6 h-6 opacity-80">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                </svg>
+            </div>
+
+        </section>
+
+    </div>
+
+    <script>
+        gsap.registerPlugin(ScrollTrigger);
+
+        // --- 1. CURTAIN REVEAL ANIMATION ---
+        // O Spacer dá altura de scroll. Quando o usuário rola, o Gather Section sobe.
+        
+        const gatherSection = document.getElementById('gather-section');
+        
+        ScrollTrigger.create({
+            trigger: "#scroll-trigger-spacer",
+            start: "top bottom", // Quando o topo do spacer atinge o fundo da tela
+            end: "top top",      // Quando o topo do spacer atinge o topo da tela
+            scrub: 1,            // Suavidade (1 segundo de delay no scrub para ficar buttery smooth)
+            onUpdate: (self) => {
+                // Mapear progresso (0 a 1) para a posição Y (100% a 0%)
+                // e Opacidade (0 a 1)
+                const progress = self.progress;
+                
+                // Easing "Power2.out" manual approximation for scrub
+                // Ou usar GSAP tween controlado pelo scrub
+            },
+            animation: gsap.fromTo(gatherSection, 
+                { y: "100%", opacity: 0 }, 
+                { y: "0%", opacity: 1, ease: "power2.out" }
+            )
+        });
+
+
+        // --- 2. INFINITE CIRCULAR ARC SETUP ---
+        
+        const ringContainer = document.getElementById('ring-container');
+        const numCards = 24; // Total cards in the full circle (360 deg) to ensure coverage
+        const images = [
+            "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&h=300",
+            "https://images.unsplash.com/photo-1614850523459-c2f4c699c52e?auto=format&fit=crop&w=300&h=300",
+            "https://images.unsplash.com/photo-1634152962476-4b8a00e1915c?auto=format&fit=crop&w=300&h=300",
+            "https://images.unsplash.com/photo-1635321322305-50969432b598?auto=format&fit=crop&w=300&h=300",
+            "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?auto=format&fit=crop&w=300&h=300",
+            "https://images.unsplash.com/photo-1615184697985-c9bde1b07da7?auto=format&fit=crop&w=300&h=300",
+            "https://images.unsplash.com/photo-1579783902614-a3fb39279c71?auto=format&fit=crop&w=300&h=300",
+            "https://images.unsplash.com/photo-1637858868799-7f26a0640eb6?auto=format&fit=crop&w=300&h=300"
+        ];
+
+        // Configuração Dinâmica
+        let radius = 0; 
+        const cards = [];
+
+        function createCards() {
+            ringContainer.innerHTML = '';
+            cards.length = 0; // Clear array
+
+            for (let i = 0; i < numCards; i++) {
+                const card = document.createElement('div');
+                card.className = 'gather-card bg-gray-800';
+                const img = document.createElement('img');
+                img.src = images[i % images.length];
+                card.appendChild(img);
+                ringContainer.appendChild(card);
+                cards.push(card);
+            }
+        }
+
+        function updateLayout() {
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            
+            // Responsividade do Raio e Tamanho do Card
+            let cardSize = 150;
+            if (vw < 768) cardSize = 100;
+            
+            // Define o raio para que o arco ocupe a largura desejada (aprox 90% da tela visivel no arco)
+            // Raio = (LarguraTela / 2) / sin(angulo_visao_metade) ?
+            // Simplificando: Raio ~ 50vw a 60vw no desktop é bom.
+            radius = vw < 768 ? vw * 0.85 : vw * 0.55;
+            if (radius < 600) radius = 600; // Min radius to flat arch
+            
+            // Posiciona o centro do anel
+            // O centro deve estar abaixo da tela.
+            // topo_do_circulo = centro_y - raio.
+            // Queremos que o topo do circulo esteja em ~15% da altura da section (para deixar espaço pro titulo embaixo ou no meio)
+            // Na imagem, o arco está bem no topo.
+            
+            // Ajuste fino baseado na imagem de referência:
+            // O arco ocupa a metade superior da tela. O Título está ABAIXO do arco.
+            // Então o centro do círculo deve estar BEM abaixo da tela.
+            const topOfArcY = vh * 0.10; // Começa em 10% da altura
+            const centerY = topOfArcY + radius; 
+            
+            ringContainer.style.top = `${centerY}px`; // Relativo ao container pai (#gather-section)
+
+            // Aplicar tamanho aos cards
+            cards.forEach(card => {
+                card.style.width = `${cardSize}px`;
+                card.style.height = `${cardSize}px`;
+            });
+
+            return { radius, cardSize };
+        }
+
+        createCards();
+        let layout = updateLayout();
+
+        window.addEventListener('resize', () => {
+            layout = updateLayout();
+        });
+
+        // --- 3. ANIMATION LOOP ---
+        // Usamos gsap.ticker para performance máxima (requestAnimationFrame wrapped)
+        
+        let rotation = 0;
+        const speed = 0.05; // Velocidade de rotação (graus por frame) ~ ajustado para o tempo pedido
+
+        gsap.ticker.add(() => {
+            rotation += speed;
+            
+            // Loop infinito da rotação (0 a 360)
+            const currentRotation = rotation % 360;
+
+            // Aplica rotação a cada card
+            const anglePerCard = 360 / numCards;
+
+            cards.forEach((card, i) => {
+                // Angulo deste card no círculo
+                const cardAngle = (i * anglePerCard + currentRotation); 
+                
+                // Converter para radianos
+                const rad = (cardAngle - 90) * (Math.PI / 180); // -90 para começar do topo (12h)
+
+                // Posição X/Y baseada no raio
+                const x = Math.cos(rad) * layout.radius;
+                const y = Math.sin(rad) * layout.radius;
+
+                // Rotação do card:
+                // Queremos que eles fiquem "em pé", mas sigam a curva levemente.
+                // Se não rotacionarmos, eles ficam rígidos (orientação 0).
+                // Se rotacionarmos cardAngle, eles apontam pro centro.
+                // A referência pede "tilt leve". 
+                // A técnica "Rotate pai, counter-rotate filho" mantém eles em pé (0 grau absoluto).
+                // Adicionamos um tilt baseado na posição X para dar o efeito "orgânico".
+                
+                // Tilt logic: cards na esquerda inclinam pra esquerda, direita pra direita.
+                // Angulo normalizado (-180 a 180) em relação ao topo
+                let normalizedAngle = (cardAngle % 360);
+                if (normalizedAngle > 180) normalizedAngle -= 360;
+                
+                // Tilt factor: max 15 graus nas extremidades
+                const tilt = normalizedAngle * 0.15; 
+
+                // Transformação final
+                // Usar translate3d para aceleração de hardware
+                card.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${tilt}deg)`;
+                
+                // Opcional: Opacidade baseada na posição Y para esconder cards "lá embaixo" (fora da tela)
+                // Se y > 0 (abaixo do centro), fade out. (Lembrando que centro Y está muito abaixo da tela)
+                // Mas como o container já corta (overflow hidden), não é estritamente necessário, 
+                // mas ajuda performance de renderização.
+            });
+        });
+
+    </script>
+</body>
+</html>

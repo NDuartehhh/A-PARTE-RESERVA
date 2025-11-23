@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SuperGrok Image Gen</title>
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Material Symbols for specific icons requested -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+
+    <!-- Import Map for Google GenAI SDK -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/genai": "https://esm.run/@google/genai"
+        }
+      }
+    </script>
+
+    <!-- Configuração Tailwind -->
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            colors: {
+              bg: '#050609',
+              sidebar: {
+                bg: '#0B0F14',
+                border: 'rgba(255, 255, 255, 0.08)',
+                hover: 'rgba(255, 255, 255, 0.08)',
+              },
+              accent: {
+                purple: '#8A3BFF',
+                neon: '#cb8aff',
+                pink: '#ff3bac',
+                cyan: '#4CC9FF'
+              },
+              mkt: {
+                 workspace: '#080B12',
+                 panel: '#0C101A',
+                 card: '#0F1420',
+                 cardDark: '#0A0E16',
+                 input: '#06090F'
+              }
+            },
+            animation: {
+              'fade-in': 'fadeIn 0.3s ease-out',
+              'slide-in': 'slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+            },
+            keyframes: {
+              fadeIn: {
+                '0%': { opacity: '0' },
+                '100%': { opacity: '1' },
+              },
+              slideIn: {
+                '0%': { transform: 'translateX(100%)' },
+                '100%': { transform: 'translateX(0)' },
+              }
+            }
+          }
+        }
+      }
+    </script>
+
+    <!-- Estilos CSS Personalizados -->
+    <style>
+      body {
+        background-color: #050609;
+        color: white;
+        overflow: hidden;
+      }
+      
+      /* Custom Scrollbar */
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      /* --- USER MENU POPUP STYLES --- */
+      #user-menu-popup {
+        position: absolute;
+        bottom: 100%;
+        left: 10px;
+        margin-bottom: 12px;
+        width: 240px;
+        background-color: #13151a; 
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+        padding: 6px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        transform-origin: bottom left;
+        transform: scale(0.9) translateY(10px);
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 100;
+      }
+      #user-menu-popup.open {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .user-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        color: rgba(255,255,255,0.75);
+        font-size: 13.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .user-menu-item:hover {
+        background-color: rgba(255,255,255,0.06);
+        color: white;
+      }
+      .user-menu-sep {
+        height: 1px;
+        background: rgba(255,255,255,0.08);
+        margin: 4px 6px;
+      }
+
+      /* --- HELP SUBMENU STYLES --- */
+      #help-submenu {
+        position: absolute;
+        left: 100%;
+        top: 44px; /* Aligns with the second item */
+        margin-left: 12px;
+        width: 220px;
+        background-color: #13151a;
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+        padding: 6px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-10px);
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 102;
+      }
+      #help-submenu.open {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateX(0);
+      }
+
+      /* --- HISTORY CONTEXT MENU STYLES --- */
+      #history-ctx-menu {
+          position: fixed;
+          width: 180px;
+          background-color: #13151a;
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 12px;
+          padding: 6px;
+          box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+          z-index: 9999;
+          display: none;
+          transform-origin: top left;
+          animation: fadeInScale 0.15s ease-out;
+      }
+      #history-ctx-menu.open {
+          display: block;
+      }
+      @keyframes fadeInScale {
+          from { opacity: 0; transform: scale(0.95); }
+          to { opacity: 1; transform: scale(1); }
+      }
+
+      .history-group-title {
+          font-size: 11px;
+          font-weight: 600;
+          color: rgba(255,255,255,0.4);
+          text-transform: uppercase;
+          margin-top: 24px;
+          margin-bottom: 8px;
+          padding-left: 14px;
+          padding-right: 14px;
+          letter-spacing: 0.5px;
+      }
+      .history-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 6px 14px;
+          font-size: 13.5px;
+          color: rgba(255,255,255,0.7);
+          cursor: pointer;
+          transition: background-color 0.2s;
+          border-radius: 6px;
+          margin: 0 8px;
+          position: relative;
+      }
+      .history-item:hover {
+          background-color: rgba(255,255,255,0.04);
+          color: white;
+      }
+      .history-item-text {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          flex: 1;
+      }
+      .history-options-btn {
+          width: 20px;
+          height: 20px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 4px;
+          opacity: 0;
+          transition: all 0.2s;
+          color: rgba(255,255,255,0.6);
+      }
+      .history-options-btn:hover {
+          background-color: rgba(255,255,255,0.1);
+          color: white;
+      }
+      .history-item:hover .history-options-btn {
+          opacity: 1;
+      }
+      
+      /* --- SETTINGS MODAL STYLES --- */
+      .settings-modal-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.7);
+          backdrop-filter: blur(2px);
+          z-index: 999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+      }
+      .settings-modal-overlay.open {
+          opacity: 1;
+          pointer-events: auto;
+      }
+      
+      .settings-modal-content {
+          width: 850px;
+          height: 550px;
+          background: #09090b;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 16px;
+          display: flex;
+          overflow: hidden;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+          transform: scale(0.95);
+          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .settings-modal-overlay.open .settings-modal-content {
+          transform: scale(1);
+      }
+
+      .settings-sidebar {
+          width: 250px;
+          background: #09090b;
+          border-right: 1px solid rgba(255,255,255,0.06);
+          padding: 24px 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+      }
+      
+      .settings-title {
+          font-size: 17px;
+          font-weight: 700;
+          color: white;
+          margin-bottom: 16px;
+          padding-left: 12px;
+      }
+
+      .settings-nav-item {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          font-size: 14px;
+          font-weight: 500;
+          color: rgba(255,255,255,0.6);
+          cursor: pointer;
+          transition: all 0.2s;
+      }
+      .settings-nav-item:hover {
+          background: rgba(255,255,255,0.05);
+          color: rgba(255,255,255,0.9);
+      }
+      .settings-nav-item.active {
+          background: rgba(255,255,255,0.1);
+          color: white;
+      }
+      
+      .settings-content-area {
+          flex: 1;
+          padding: 0;
+          overflow-y: auto;
+          position: relative;
+      }
+      
+      .settings-close-btn {
+          position: absolute;
+          top: 20px;
+          right: 20px;
+          z-index: 10;
+          color: rgba(255,255,255,0.5);
+          cursor: pointer;
+          transition: color 0.2s;
+      }
+      .settings-close-btn:hover {
+          color: white;
+      }
+
+      .settings-section {
+          padding: 32px 40px;
+          display: none;
+      }
+      .settings-section.active {
+          display: block;
+          animation: fadeIn 0.3s ease;
+      }
+
+      /* Custom Toggle Switch */
+      .toggle-switch {
+          width: 44px;
+          height: 24px;
+          background: rgba(255,255,255,0.15);
+          border-radius: 999px;
+          position: relative;
+          cursor: pointer;
+          transition: background 0.2s;
+      }
+      .toggle-switch::after {
+          content: '';
+          position: absolute;
+          top: 2px;
+          left: 2px;
+          width: 20px;
+          height: 20px;
+          background: white;
+          border-radius: 50%;
+          transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      }
+      .toggle-switch.checked {
+          background: white;
+      }
+      .toggle-switch.checked::after {
+          transform: translateX(20px);
+          background: black;
+      }
+
+      /* Theme Cards */
+      .theme-card {
+          flex: 1;
+          height: 80px;
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 8px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          cursor: pointer;
+          transition: all 0.2s;
+      }
+      .theme-card:hover {
+          background: rgba(255,255,255,0.05);
+      }
+      .theme-card.active {
+          border-color: white;
+          background: rgba(255,255,255,0.08);
+      }
+
+      /* Customize Cards */
+      .customize-card {
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 8px;
+          padding: 16px;
+          cursor: pointer;
+          transition: all 0.2s;
+      }
+      .customize-card:hover {
+          border-color: rgba(255,255,255,0.3);
+          background: rgba(255,255,255,0.02);
+      }
+      .customize-card.active {
+          border-color: white;
+      }
+      
+      /* Account Section Styles */
+      .account-btn {
+          padding: 6px 14px;
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 6px;
+          font-size: 13px;
+          font-weight: 500;
+          color: white;
+          transition: background 0.2s;
+      }
+      .account-btn:hover {
+          background: rgba(255,255,255,0.08);
+      }
+      
+      .avatar-circle {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: #32D657;
+          color: black;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 700;
+          font-size: 16px;
+      }
+
+      /* --- GENERIC MODAL STYLES (Report, FAQ, Shared Links) --- */
+      .generic-modal-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.75);
+          backdrop-filter: blur(4px);
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+      }
+      .generic-modal-overlay.open {
+          opacity: 1;
+          pointer-events: auto;
+      }
+
+      .generic-modal-content {
+          background: #09090b;
+          border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 12px;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+          transform: scale(0.96);
+          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          max-height: 90vh;
+      }
+      .generic-modal-overlay.open .generic-modal-content {
+          transform: scale(1);
+      }
+
+      /* Report Modal Specifics */
+      .report-modal-width { width: 480px; }
+      
+      .report-input-label {
+          font-size: 13px;
+          font-weight: 600;
+          color: white;
+          margin-bottom: 8px;
+          display: block;
+      }
+      .report-select {
+          width: 100%;
+          background: #13151a;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 8px;
+          padding: 10px 12px;
+          color: white;
+          font-size: 14px;
+          outline: none;
+          appearance: none;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: right 12px center;
+          background-size: 16px;
+          cursor: pointer;
+      }
+      .report-textarea {
+          width: 100%;
+          background: #13151a;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 8px;
+          padding: 12px;
+          color: white;
+          font-size: 14px;
+          outline: none;
+          min-height: 120px;
+          resize: none;
+      }
+      .report-textarea:focus, .report-select:focus {
+          border-color: rgba(255,255,255,0.3);
+      }
+      .report-textarea::placeholder {
+          color: rgba(255,255,255,0.3);
+      }
+      
+      /* FAQ Modal Specifics */
+      .faq-modal-width { width: 650px; height: 600px; }
+      
+      .faq-item {
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+          padding: 16px 0;
+          cursor: pointer;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          transition: all 0.2s;
+      }
+      .faq-item:hover {
+          opacity: 0.8;
+      }
+      .faq-question {
+          font-size: 14px;
+          font-weight: 600;
+          color: white;
+      }
+      
+      /* Shared Links Modal Specifics */
+      .shared-modal-width { width: 650px; height: 400px; }
+      
+      .shared-item {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 14px 16px;
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.05);
+          border-radius: 8px;
+          margin-bottom: 10px;
+      }
+      .unshare-btn {
+          background: transparent;
+          border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 6px;
+          padding: 6px 12px;
+          font-size: 12px;
+          color: rgba(255,255,255,0.7);
+          transition: all 0.2s;
+      }
+      .unshare-btn:hover {
+          background: rgba(255,255,255,0.08);
+          color: white;
+          border-color: rgba(255,255,255,0.3);
+      }
+      
+      /* Upgrade Modal Specifics */
+      .upgrade-modal-width { width: 100%; max-width: 1100px; height: 85vh; max-height: 800px; }
+      
+      .pricing-card {
+          flex: 1;
+          background: #111317;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 14px;
+          padding: 24px;
+          display: flex;
+          flex-direction: column;
+          transition: transform 0.2s;
+      }
+      .pricing-card:hover {
+          transform: translateY(-4px);
+          border-color: rgba(255,255,255,0.2);
+      }
+      
+      .pricing-btn-outline {
+          width: 100%;
+          padding: 10px;
+          border: 1px solid rgba(255,255,255,0.2);
+          border-radius: 8px;
+          color: white;
+          font-weight: 500;
+          font-size: 14px;
+          margin-bottom: 24px;
+          transition: all 0.2s;
+      }
+      .pricing-btn-outline:hover {
+          background: rgba(255,255,255,0.05);
+          border-color: rgba(255,255,255,0.4);
+      }
+      
+      .pricing-btn-solid {
+          width: 100%;
+          padding: 10px;
+          background: white;
+          border-radius: 8px;
+          color: black;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+          transition: opacity 0.2s;
+      }
+      .pricing-btn-solid:hover {
+          opacity: 0.9;
+      }
+      .pricing-btn-solid-white {
+           width: 100%;
+          padding: 10px;
+          background: white;
+          border-radius: 8px;
+          color: black;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+          transition: opacity 0.2s;
+      }
+       .pricing-btn-solid-white:hover {
+          opacity: 0.9;
+      }
+      
+      .pricing-features {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+      }
+      .feature-item {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          font-size: 13.5px;
+          color: rgba(255,255,255,0.8);
+          line-height: 1.4;
+      }
+      .feature-item i {
+          min-width: 16px;
+          margin-top: 2px;
+          color: white;
+      }
+
+      .upgrade-toggle-btn {
+          transition: all 0.2s;
+      }
+      .upgrade-toggle-btn.active {
+          background: #333;
+          color: white;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      }
+      .upgrade-toggle-btn.inactive {
+          color: rgba(255,255,255,0.6);
+      }
+      .upgrade-toggle-btn.inactive:hover {
+          color: white;
+      }
+      
+      /* Marketing View Specific Styles */
+      .mkt-prompt-bar {
+          box-shadow: 0 -10px 40px rgba(0,0,0,0.3);
+          transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .mkt-prompt-bar:focus-within {
+          transform: scale(1.02);
+      }
+      
+      .mkt-card-video {
+          background: linear-gradient(135deg, #1B2F4C 0%, #0d1216 100%);
+      }
+      .mkt-card-other {
+          background: linear-gradient(135deg, #A61914 0%, #3A0502 100%);
+      }
+      
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-purple-500/30">
+
+    <div class="flex w-full h-screen overflow-hidden bg-[#050609]">
+        
+        <!-- ================= SIDEBAR (Left) ================= -->
+        <aside id="sidebar" class="h-screen bg-sidebar-bg border-r border-sidebar-border flex flex-col transition-all duration-300 ease-in-out w-[280px] pt-[10px] pb-[12px] select-none relative z-50">
+            <!-- 1. Logo Area -->
+            <div class="px-[14px] mb-4 flex items-center" id="logo-container">
+                <div class="flex items-center gap-2 cursor-pointer opacity-90 hover:opacity-100 transition-opacity">
+                    <div class="relative w-6 h-6 flex items-center justify-center">
+                         <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <span class="text-white font-semibold text-[16px] grok-logo-text sidebar-text">SuperGrok</span>
+                </div>
+            </div>
+
+            <!-- 2. Search Bar -->
+            <div class="px-[14px] mb-2">
+                <div id="sidebar-search-btn" onclick="openSearchModal()" class="h-[40px] bg-sidebar-bg border border-sidebar-border rounded-full flex items-center overflow-hidden transition-all cursor-pointer hover:bg-sidebar-hover px-[12px] w-full group">
+                    <i data-lucide="search" id="sidebar-search-icon" class="text-white/60 w-[16px] h-[16px] shrink-0 mr-[8px] transition-all"></i>
+                    <div class="sidebar-text text-[14px] text-white/75 font-medium w-full pointer-events-none select-none">Buscar</div>
+                </div>
+            </div>
+
+            <!-- 3. Main Menu -->
+            <div class="px-[14px] mt-1 flex flex-col gap-1" id="main-menu">
+                <!-- JS Populated -->
+            </div>
+            
+            <!-- 4. History List -->
+            <div id="history-container" class="flex-1 overflow-y-auto custom-scrollbar mt-2 pb-2 opacity-100 transition-opacity duration-200">
+                <!-- JS Populated -->
+            </div>
+
+            <!-- 5. Footer & User Menu -->
+            <div class="mt-auto h-[52px] flex items-center justify-between px-[14px] relative" id="sidebar-footer">
+                <!-- User Menu Popup -->
+                <div id="user-menu-popup">
+                    <div class="user-menu-item" onclick="openSettingsModal()">
+                         <i data-lucide="settings" class="w-[18px] h-[18px] opacity-70"></i>
+                         <span>Configurações</span>
+                    </div>
+                    <div class="user-menu-item justify-between" onclick="toggleHelpMenu(event)">
+                         <div class="flex items-center gap-3">
+                            <i data-lucide="life-buoy" class="w-[18px] h-[18px] opacity-70"></i>
+                            <span>Socorro</span>
+                         </div>
+                         <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-30"></i>
+                    </div>
+                    <div class="user-menu-item" onclick="openUpgradeModal()">
+                         <i data-lucide="zap" class="w-[18px] h-[18px] opacity-70 text-accent-neon"></i>
+                         <span>Atualizar plano</span>
+                    </div>
+                    <div class="user-menu-sep"></div>
+                    <div class="user-menu-item">
+                         <i data-lucide="log-out" class="w-[18px] h-[18px] opacity-70"></i>
+                         <span>Sair</span>
+                    </div>
+                    
+                    <!-- Help Submenu (Nested for positioning relative to parent) -->
+                    <div id="help-submenu">
+                        <div class="user-menu-item" onclick="openReportModal()">
+                             <i data-lucide="flag" class="w-[18px] h-[18px] opacity-70"></i>
+                             <span>Reportar problema</span>
+                        </div>
+                        <div class="user-menu-item" onclick="openFaqModal()">
+                             <i data-lucide="help-circle" class="w-[18px] h-[18px] opacity-70"></i>
+                             <span>Perguntas frequentes</span>
+                        </div>
+                        <div class="user-menu-item" onclick="openSharedLinksModal()">
+                             <i data-lucide="share-2" class="w-[18px] h-[18px] opacity-70"></i>
+                             <span>Links compartilhados</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Profile Trigger -->
+                <div onclick="toggleUserMenu()" class="w-[28px] h-[28px] rounded-full bg-[#32D657] flex items-center justify-center text-black text-[13px] font-semibold cursor-pointer hover:opacity-90 transition-opacity">N</div>
+                
+                <!-- Toggle Sidebar Button -->
+                <button onclick="toggleSidebar()" class="p-[8px] rounded-[6px] text-white/85 hover:bg-sidebar-hover transition-colors">
+                    <i data-lucide="chevrons-left" class="w-[16px] h-[16px] opacity-80"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ================= MAIN CONTENT ================= -->
+        <main class="flex-1 flex relative overflow-hidden bg-[#050609]">
+             
+             <!-- MARKETING VIEW (Hidden by default) -->
+             <div id="view-marketing" class="hidden flex-1 w-full h-full flex animate-fade-in">
+                 
+                 <!-- 1. Left Area - Workspace -->
+                 <div class="flex-1 bg-mkt-workspace h-full relative flex flex-col items-center justify-end pb-6">
+                     <!-- Empty Workspace -->
+                     
+                     <!-- Fixed Prompt Bar -->
+                     <div class="w-full max-w-[90%] md:max-w-[95%] lg:max-w-[95%] h-[90px] bg-mkt-input rounded-[36px] flex items-center px-4 mkt-prompt-bar relative mb-4">
+                         <!-- Left Icon -->
+                         <button class="w-[48px] h-[48px] rounded-full flex items-center justify-center border border-white/10 hover:bg-white/5 transition-colors shrink-0">
+                             <i data-lucide="plus" class="w-6 h-6 text-white"></i>
+                         </button>
+                         
+                         <!-- Input Field -->
+                         <input type="text" placeholder="Pergunte o que quiser" class="flex-1 bg-transparent border-none outline-none h-full px-6 text-[16px] text-white placeholder-[#D6DAE1] font-medium">
+                         
+                         <!-- Right Mic Icon -->
+                         <button class="w-[52px] h-[52px] rounded-full bg-[#13171F] flex items-center justify-center shadow-inner hover:bg-[#1A1F29] transition-colors shrink-0">
+                             <i data-lucide="mic" class="w-5 h-5 text-white/90"></i>
+                         </button>
+                         
+                         <!-- Bottom Gradient Glow -->
+                         <div class="absolute bottom-0 left-[10%] right-[10%] h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
+                     </div>
+                 </div>
+
+                 <!-- 2. Right Area - Customization Sidebar -->
+                 <aside class="w-[360px] bg-mkt-panel h-full border-l border-white/5 p-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar shadow-2xl z-40">
+                     
+                     <!-- Section 1 & 2 Combined (Top Block) -->
+                     <div class="flex flex-col gap-3">
+                         <div class="flex items-center justify-between">
+                            <span class="text-[12px] font-light text-[#6A6F7C] tracking-wide">tipo</span>
+                         </div>
+                         
+                         <!-- Dropdown -->
+                         <div class="bg-mkt-card rounded-xl p-3.5 flex justify-between items-center cursor-pointer border border-transparent hover:border-white/10 transition-colors group">
+                             <div class="flex items-center gap-3">
+                                 <div class="w-5 h-5 rounded bg-white/10 flex items-center justify-center">
+                                     <i data-lucide="bot" class="w-3.5 h-3.5 text-white"></i>
+                                 </div>
+                                 <span class="text-[14px] font-medium text-white">Produto</span>
+                             </div>
+                             <i data-lucide="chevron-down" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
+                         </div>
+                         
+                         <!-- Image Upload & Buttons Row -->
+                         <div class="flex gap-3 h-[100px]">
+                             <!-- Upload Square -->
+                             <div class="w-[100px] h-full bg-mkt-cardDark rounded-2xl flex items-center justify-center border border-white/5 hover:border-white/20 transition-all cursor-pointer group shadow-lg">
+                                 <i data-lucide="image" class="w-7 h-7 text-white/80 group-hover:scale-110 transition-transform"></i>
+                             </div>
+                             
+                             <!-- Buttons Stack -->
+                             <div class="flex-1 flex flex-col gap-2">
+                                 <!-- Link Button -->
+                                 <button class="flex-1 bg-[#101623] rounded-lg flex items-center px-4 gap-3 border border-white/5 hover:bg-white/5 transition-colors text-left group">
+                                     <i data-lucide="link" class="w-4 h-4 text-white/50 group-hover:text-white transition-colors"></i>
+                                     <span class="text-[13px] text-white font-medium">link</span>
+                                     <div class="ml-auto w-6 h-6 rounded bg-white/5 flex items-center justify-center">
+                                         <i data-lucide="copy" class="w-3 h-3 text-white/40"></i>
+                                     </div>
+                                 </button>
+                                 <!-- Social Button -->
+                                 <button class="flex-1 bg-[#101623] rounded-lg flex items-center px-4 gap-3 border border-white/5 hover:bg-white/5 transition-colors text-left group">
+                                     <div class="w-4 h-4 rounded border border-white/40 flex items-center justify-center"><div class="w-2 h-2 rounded-sm border border-white/60"></div></div>
+                                     <span class="text-[13px] text-white font-medium">Social media</span>
+                                     <div class="ml-auto w-6 h-6 rounded bg-white/5 flex items-center justify-center">
+                                         <i data-lucide="copy" class="w-3 h-3 text-white/40"></i>
+                                     </div>
+                                 </button>
+                             </div>
+                         </div>
+                     </div>
+
+                     <!-- Section 3: Sobre -->
+                     <div class="flex flex-col gap-2">
+                         <span class="text-[12px] font-light text-[#6A6F7C] opacity-0 h-0 overflow-hidden">Sobre</span>
+                         <textarea class="w-full h-[140px] bg-mkt-card rounded-xl border border-transparent p-4 text-[14px] text-white placeholder-[#6A6F7C] outline-none resize-none focus:border-white/10 transition-colors" placeholder="Sobre."></textarea>
+                     </div>
+
+                     <!-- Section 4: Estilo -->
+                     <div class="flex flex-col gap-3">
+                         <span class="text-[12px] font-light text-[#6A6F7C] tracking-wide">estilo</span>
+                         <div class="grid grid-cols-3 gap-3 h-[100px]">
+                             <!-- Video -->
+                             <div class="mkt-card-video rounded-xl p-2 relative cursor-pointer hover:opacity-90 transition-opacity flex flex-col justify-end overflow-hidden group border border-white/5">
+                                 <div class="absolute top-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30">
+                                     <i data-lucide="play" class="w-3.5 h-3.5 text-white fill-white"></i>
+                                 </div>
+                                 <span class="text-[11px] font-medium text-white text-center mb-1">Vídeo</span>
+                             </div>
+                             <!-- Imagem -->
+                             <div class="bg-[#191F27] rounded-xl p-2 relative cursor-pointer hover:bg-[#232933] transition-colors flex flex-col justify-end border border-white/5">
+                                 <div class="absolute top-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center">
+                                      <i data-lucide="image" class="w-3.5 h-3.5 text-white/80"></i>
+                                 </div>
+                                 <span class="text-[11px] font-medium text-white text-center mb-1">Imagem</span>
+                             </div>
+                             <!-- Outros -->
+                             <div class="mkt-card-other rounded-xl p-2 relative cursor-pointer hover:opacity-90 transition-opacity flex flex-col justify-end border border-white/5 shadow-[0_0_15px_rgba(166,25,20,0.4)]">
+                                 <div class="absolute top-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30">
+                                     <i data-lucide="plus" class="w-4 h-4 text-white"></i>
+                                 </div>
+                                 <span class="text-[11px] font-medium text-white text-center mb-1">Outros</span>
+                             </div>
+                         </div>
+                     </div>
+
+                     <!-- Section 5: Corporativo -->
+                     <div class="flex flex-col gap-3 mt-auto">
+                        <div class="flex items-center justify-between cursor-pointer group">
+                             <div class="flex items-center gap-2">
+                                <i data-lucide="building-2" class="w-4 h-4 text-[#6A6F7C] group-hover:text-white transition-colors"></i>
+                                <span class="text-[13px] font-medium text-white">Corporativo</span>
+                             </div>
+                             <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-white/40"></i>
+                         </div>
+                         
+                         <div class="flex gap-3 h-[80px]">
+                             <!-- Logo -->
+                             <div class="flex-1 bg-[#0D121B] rounded-xl flex flex-col items-center justify-center gap-2 border border-white/5 cursor-pointer hover:bg-[#151a24] transition-colors">
+                                 <div class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
+                                     <i data-lucide="folder" class="w-3.5 h-3.5 text-white/70"></i>
+                                 </div>
+                                 <span class="text-[11px] text-white/60">Logo</span>
+                             </div>
+                             <!-- Paleta -->
+                             <div class="flex-1 bg-[#0F1420] rounded-xl flex flex-col items-center justify-center gap-2 border border-white/5 cursor-pointer hover:bg-[#161c29] transition-colors">
+                                 <div class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
+                                     <i data-lucide="palette" class="w-3.5 h-3.5 text-accent-purple"></i>
+                                 </div>
+                                 <span class="text-[11px] text-white/60">Paleta de cores</span>
+                             </div>
+                         </div>
+                     </div>
+                 </aside>
+             </div>
+
+        </main>
+    </div>
+    
+    <!-- Context Menu for History Items -->
+    <div id="history-ctx-menu">
+        <div class="user-menu-item">
+            <i data-lucide="pencil" class="w-4 h-4 opacity-70"></i>
+            <span>Renomear</span>
+        </div>
+        <div class="user-menu-item">
+             <i data-lucide="pin" class="w-4 h-4 opacity-70"></i>
+             <span>Fixar</span>
+        </div>
+        <div class="user-menu-item" style="color: #ff5555;">
+             <i data-lucide="trash-2" class="w-4 h-4 opacity-70"></i>
+             <span>Excluir</span>
+        </div>
+    </div>
+
+    <!-- Search Modal -->
+    <div id="search-modal" class="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm hidden transition-opacity duration-200 opacity-0" onclick="closeSearchModal(event)">
+         <div class="w-full max-w-[600px] bg-[#0f1115] border border-white/10 rounded-xl shadow-2xl mx-auto mt-[10vh] overflow-hidden transform scale-95 transition-transform duration-200" id="search-modal-content">
+            <div class="flex items-center px-4 py-4 border-b border-white/5 gap-3">
+                <i data-lucide="search" class="w-5 h-5 text-white/40"></i>
+                <input type="text" placeholder="Pesquisar..." class="flex-1 bg-transparent border-none outline-none text-white text-[15px] placeholder-white/30 h-6">
+                <div class="px-1.5 py-0.5 rounded bg-white/5 border border-white/5 text-[10px] text-white/30 font-mono">ESC</div>
+            </div>
+             <div class="p-2">
+                <div class="text-[11px] font-semibold text-white/30 px-3 py-2 uppercase tracking-wider">Hoje</div>
+                 <div class="group flex items-center justify-between px-3 py-3 rounded-lg hover:bg-white/5 cursor-pointer transition-colors">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div class="w-8 h-8 rounded bg-[#1a1d26] flex items-center justify-center shrink-0 border border-white/5">
+                            <i data-lucide="message-square" class="w-4 h-4 text-white/60"></i>
+                        </div>
+                        <span class="text-[13.5px] text-white/80 truncate group-hover:text-white">Web Programming: Advanced Image Generation Interface</span>
+                    </div>
+                    <span class="text-[11px] text-white/30 shrink-0 pl-2">Há 4 horas</span>
+                </div>
+                 <div class="mt-2 border-t border-white/5 pt-2">
+                    <div class="text-[11px] font-semibold text-white/30 px-3 py-2 uppercase tracking-wider">Comandos</div>
+                    <div class="flex items-center gap-1 px-3 py-2 rounded-lg hover:bg-white/5 cursor-pointer text-white/70 hover:text-white text-[13px]">
+                        <i data-lucide="image" class="w-4 h-4 mr-2 opacity-60"></i>
+                        Criar nova imagem
+                    </div>
+                 </div>
+            </div>
+             <div class="bg-[#0c0e12] px-4 py-2 border-t border-white/5 flex items-center justify-between text-[11px] text-white/30">
+                <div class="flex items-center gap-3">
+                    <span><span class="text-white/50">↵</span> Selecionar</span>
+                    <span><span class="text-white/50">↑↓</span> Navegar</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div id="settings-modal-overlay" class="settings-modal-overlay">
+         <div id="settings-modal-content" class="settings-modal-content relative">
+            <div class="settings-close-btn" onclick="closeSettingsModal()">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </div>
+            <!-- Sidebar -->
+            <div class="settings-sidebar">
+                <div class="settings-title">Configurações</div>
+                <div class="flex flex-col gap-1">
+                    <div class="settings-nav-item active" onclick="switchSettingsTab('account', this)">
+                        <i data-lucide="user" class="w-4 h-4"></i>
+                        <span>Conta</span>
+                    </div>
+                    <div class="settings-nav-item" onclick="switchSettingsTab('appearance', this)">
+                        <i data-lucide="palette" class="w-4 h-4"></i>
+                        <span>Aparência</span>
+                    </div>
+                    <div class="settings-nav-item" onclick="switchSettingsTab('behavior', this)">
+                        <i data-lucide="layout" class="w-4 h-4"></i>
+                        <span>Comportamento</span>
+                    </div>
+                     <div class="settings-nav-item" onclick="switchSettingsTab('customize', this)">
+                        <i data-lucide="sliders" class="w-4 h-4"></i>
+                        <span>Personalizar</span>
+                    </div>
+                    <div class="settings-nav-item" onclick="switchSettingsTab('data', this)">
+                        <i data-lucide="database" class="w-4 h-4"></i>
+                        <span>Controle de dados</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Content -->
+            <div class="settings-content-area custom-scrollbar">
+                 <div id="settings-account" class="settings-section active">
+                    <div class="flex items-center justify-between py-4 border-b border-white/5">
+                         <div class="flex items-center gap-3">
+                             <div class="avatar-circle">N</div>
+                             <div class="flex flex-col">
+                                 <div class="text-white font-semibold text-[15px]">Nicolas Augusto</div>
+                                 <div class="text-white/50 text-[13px]">tiktokspfsss@gmail.com</div>
+                             </div>
+                         </div>
+                         <button class="account-btn">Gerenciar</button>
+                    </div>
+                </div>
+                 <div id="settings-appearance" class="settings-section"></div>
+                 <div id="settings-behavior" class="settings-section"></div>
+                 <div id="settings-customize" class="settings-section"></div>
+                 <div id="settings-data" class="settings-section"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Report Problem Modal -->
+    <div id="report-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content report-modal-width">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                <h3 class="text-white font-semibold text-[15px]">Reportar um problema</h3>
+                <button onclick="closeReportModal()" class="text-white/50 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            
+            <div class="p-5">
+                <div class="mb-4">
+                    <label class="report-input-label">Tipo de feedback</label>
+                    <select class="report-select">
+                        <option>Selecionar tipo de relatório</option>
+                        <option>Bug / Erro</option>
+                        <option>Sugestão de melhoria</option>
+                        <option>Outro</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="report-input-label">Seu feedback</label>
+                    <textarea class="report-textarea" placeholder="Por favor, descreva quaisquer problemas ou feedback que você tem para o Grok."></textarea>
+                </div>
+            </div>
+            
+            <div class="flex items-center justify-between px-5 py-4 border-t border-white/10 bg-[#0c0e12]">
+                <button onclick="closeReportModal()" class="px-4 py-2 rounded-lg text-[13px] font-medium text-white hover:bg-white/5 border border-transparent transition-colors">
+                    Cancelar
+                </button>
+                <button class="px-4 py-2 rounded-lg text-[13px] font-medium text-black bg-white hover:bg-white/90 transition-colors">
+                    Enviar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. FAQ Modal -->
+    <div id="faq-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content faq-modal-width">
+             <div class="p-8 pb-2 flex-1 overflow-y-auto custom-scrollbar">
+                <div class="flex items-start justify-between mb-2">
+                    <h2 class="text-[22px] font-bold text-white">Grok Web FAQ</h2>
+                    <button onclick="closeFaqModal()" class="text-white/50 hover:text-white transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <p class="text-[12px] text-white/40 mb-6">Updated on Sept 15, 2025</p>
+                
+                <p class="text-[14px] text-white/80 leading-relaxed mb-6">
+                    Welcome to the Grok Web FAQ page! Grok is designed to be a helpful, witty, and maximally truthful assistant, inspired by the Hitchhiker's Guide to the Galaxy and JARVIS from Iron Man. This FAQ focuses on Grok's Web features, capabilities, and how to make the most of them. For legal terms, privacy, or account issues, visit <a href="#" class="text-blue-400 hover:underline">x.ai/legal</a>.
+                </p>
+                <p class="text-[14px] text-white/80 leading-relaxed mb-8">
+                    If your question isn't covered here, feel free to <a href="#" class="text-blue-400 hover:underline">ask Grok directly</a> or visit our <a href="#" class="text-blue-400 hover:underline">community forum</a>.
+                </p>
+
+                <div class="border-t border-white/10">
+                    <div class="faq-item">
+                        <span class="faq-question">What is Grok?</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-white/50"></i>
+                    </div>
+                     <div class="faq-item">
+                        <span class="faq-question">What are Grok's key features?</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-white/50"></i>
+                    </div>
+                     <div class="faq-item">
+                        <span class="faq-question">Can I customize Grok's responses?</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-white/50"></i>
+                    </div>
+                </div>
+                
+                <div class="mt-8 pt-4">
+                    <p class="text-[13px] text-white/60">If you have more questions, <a href="#" class="text-blue-400 hover:underline inline-flex items-center">chat with Grok now! <i data-lucide="external-link" class="w-3 h-3 ml-1"></i></a></p>
+                </div>
+             </div>
+        </div>
+    </div>
+
+    <!-- 3. Shared Links Modal -->
+    <div id="shared-links-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content shared-modal-width">
+            <div class="flex items-start justify-between p-6 pb-2">
+                <div>
+                    <h2 class="text-[20px] font-bold text-white mb-1">Conversas compartilhadas</h2>
+                    <p class="text-[13px] text-white/50">Links compartilhados podem ser vistos por qualquer pessoa com o link.</p>
+                </div>
+                <button onclick="closeSharedLinksModal()" class="text-white/50 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 flex-1 overflow-y-auto custom-scrollbar">
+                <div class="shared-item">
+                    <span class="text-[14px] font-semibold text-white">Cumprimento Amigável à Noite</span>
+                    <div class="flex items-center gap-4">
+                        <span class="text-[13px] text-white/40">Vista 0</span>
+                        <button class="unshare-btn">Cancelar compartilhamento</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Upgrade Modal -->
+    <div id="upgrade-modal" class="generic-modal-overlay">
+        <div class="generic-modal-content upgrade-modal-width relative">
+             <button class="absolute top-6 right-6 text-white/50 hover:text-white z-10 transition-colors" onclick="closeUpgradeModal()">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            
+            <div class="flex flex-col items-center w-full h-full overflow-y-auto custom-scrollbar py-12 px-8">
+                
+                <!-- Dynamic Header -->
+                <div id="upgrade-header-individual" class="text-center mb-8 animate-fade-in">
+                    <h2 class="text-[32px] font-bold text-white mb-3">SuperGrok</h2>
+                    <p class="text-white/60 text-[15px] leading-relaxed">Apresentando Grok 4.1<br>O modelo de IA mais poderoso</p>
+                </div>
+                <div id="upgrade-header-business" class="text-center mb-8 hidden animate-fade-in">
+                     <h2 class="text-[32px] font-bold text-white mb-3">Grok Business</h2>
+                     <p class="text-white/60 text-[15px] leading-relaxed">Desperte o gênio coletivo<br>Amplie a inteligência por toda a sua organização</p>
+                </div>
+
+                <!-- Toggle -->
+                <div class="bg-[#1a1d24] p-1 rounded-full flex items-center mb-12 border border-white/10">
+                    <button id="tab-individual" onclick="switchUpgradeTab('individual')" class="upgrade-toggle-btn active px-8 py-2 rounded-full text-[14px] font-medium">Individual</button>
+                    <button id="tab-business" onclick="switchUpgradeTab('business')" class="upgrade-toggle-btn inactive px-8 py-2 rounded-full text-[14px] font-medium">Empresas</button>
+                </div>
+
+                <!-- Content: Individual -->
+                <div id="upgrade-content-individual" class="w-full max-w-[1000px] flex justify-center gap-5 animate-fade-in items-stretch">
+                    <!-- Free Card -->
+                    <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">Básico</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1">Free</h3>
+                        </div>
+                        <button class="pricing-btn-outline">Plano atual</button>
+                        <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Acesso limitado a modelos de bate-papo</span></div>
+                            <div class="feature-item"><i data-lucide="info" class="w-4 h-4 text-white/40"></i><span>Memória de contexto limitada</span></div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Modelo de imagens Aurora</span></div>
+                            <div class="feature-item"><i data-lucide="mic" class="w-4 h-4 text-white/60"></i><span>Acesso à Voz</span></div>
+                            <div class="feature-item"><i data-lucide="folder" class="w-4 h-4 text-white/60"></i><span>Projetos</span></div>
+                            <div class="feature-item"><i data-lucide="layout-list" class="w-4 h-4 text-white/60"></i><span>Tarefas</span></div>
+                        </div>
+                    </div>
+                    <!-- SuperGrok Card -->
+                    <div class="pricing-card relative border-accent-purple/40 bg-[#16181d]">
+                        <div class="absolute top-4 right-4 px-2.5 py-1 bg-white/10 rounded text-[10px] font-bold text-white uppercase tracking-wide border border-white/10">Populares</div>
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">SuperGrok</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1 flex items-baseline gap-1">$ 30,00 <span class="text-[14px] font-normal text-white/50">USD/month</span></h3>
+                        </div>
+                        <button class="pricing-btn-solid">Atualize para o SuperGrok</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i>
+                                <div>
+                                    <span>Acesso aumentado a Grok 4.1</span>
+                                    <div class="text-[11px] text-white/40 mt-0.5">Melhoria de recursos de raciocínio e pesquisa</div>
+                                </div>
+                            </div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Maior acesso a Grok 3</span></div>
+                            <div class="feature-item"><i data-lucide="info" class="w-4 h-4 text-white/40"></i><span>Memória estendida 128.000 tokens</span></div>
+                            <div class="feature-item"><i data-lucide="mic" class="w-4 h-4 text-white/60"></i><span>Acesso prioritário à voz</span></div>
+                            <div class="feature-item"><i data-lucide="image" class="w-4 h-4 text-white/60"></i><span>Modelo de imagens Imagine</span></div>
+                             <div class="feature-item"><i data-lucide="users" class="w-4 h-4 text-white/60"></i><span>Companheiros Ani e Valentine</span></div>
+                            <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Tudo no Básico</span></div>
+                        </div>
+                    </div>
+                    <!-- Heavy Card -->
+                     <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">SuperGrok Heavy</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1 flex items-baseline gap-1">$ 300,00 <span class="text-[14px] font-normal text-white/50">USD/month</span></h3>
+                        </div>
+                        <button class="pricing-btn-solid-white">Atualizar para Heavy</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="zap" class="w-4 h-4 text-white/60"></i><span>Prévia exclusiva de Grok 4 Heavy</span></div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Acesso estendido a Grok 4.1</span></div>
+                            <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Acesso ilimitado ao Grok 3</span></div>
+                            <div class="feature-item"><i data-lucide="info" class="w-4 h-4 text-white/40"></i><span>Maior memória 256.000 tokens</span></div>
+                             <div class="feature-item"><i data-lucide="clock" class="w-4 h-4 text-white/60"></i><span>Acesso antecipado a novos recursos</span></div>
+                            <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Tudo do SuperGrok</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content: Business -->
+                 <div id="upgrade-content-business" class="w-full max-w-[800px] flex justify-center gap-5 hidden animate-fade-in items-stretch">
+                    <!-- Business Card -->
+                     <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">Grok Business</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1 flex items-baseline gap-1">$ 30,00 <span class="text-[14px] font-normal text-white/50">USD/seat</span></h3>
+                        </div>
+                        <button class="pricing-btn-solid-white">Criar uma equipe</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="zap" class="w-4 h-4 text-white/60"></i><span>Tudo do SuperGrok</span></div>
+                            <div class="feature-item"><i data-lucide="users" class="w-4 h-4 text-white/60"></i><span>Compartilhamento e colaboração</span></div>
+                            <div class="feature-item"><i data-lucide="briefcase" class="w-4 h-4 text-white/60"></i><span>Cobrança e faturas centralizadas</span></div>
+                            <div class="feature-item"><i data-lucide="user-check" class="w-4 h-4 text-white/60"></i><span>Equipe avançada + gerenciamento de assentos</span></div>
+                             <div class="feature-item"><i data-lucide="check" class="w-4 h-4"></i><span>Relatório e análise do usuário</span></div>
+                             <div class="feature-item"><i data-lucide="globe" class="w-4 h-4 text-white/60"></i><span>Verificação de domínio</span></div>
+                             <div class="feature-item"><i data-lucide="shield" class="w-4 h-4 text-white/60"></i><span>Excluído do treinamento por padrão</span></div>
+                             <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Mais</span></div>
+                        </div>
+                    </div>
+                     <!-- Enterprise Card -->
+                     <div class="pricing-card">
+                        <div class="mb-6">
+                            <span class="text-[13px] text-white/60 font-medium uppercase tracking-wider">Empresarial</span>
+                            <h3 class="text-[32px] font-bold text-white mt-1">Let's Talk</h3>
+                        </div>
+                        <button class="pricing-btn-solid-white">Entre em contato</button>
+                         <div class="pricing-features">
+                            <div class="feature-item"><i data-lucide="infinity" class="w-4 h-4 text-white/60"></i><span>Usuários ilimitados</span></div>
+                            <div class="feature-item"><i data-lucide="log-in" class="w-4 h-4 text-white/60"></i><span>Logon único (SSO)</span></div>
+                            <div class="feature-item"><i data-lucide="refresh-cw" class="w-4 h-4 text-white/60"></i><span>Sincronização de diretório (SCIM)</span></div>
+                            <div class="feature-item"><i data-lucide="lock" class="w-4 h-4 text-white/60"></i><span>Controle de acesso baseado em funções</span></div>
+                             <div class="feature-item"><i data-lucide="clock" class="w-4 h-4 text-white/60"></i><span>Retenção de dados personalizados</span></div>
+                             <div class="feature-item"><i data-lucide="building" class="w-4 h-4 text-white/60"></i><span>Estruturas organizacionais flexíveis</span></div>
+                             <div class="feature-item"><i data-lucide="globe" class="w-4 h-4 text-white/60"></i><span>Integração dedicada e suporte</span></div>
+                             <div class="feature-item"><i data-lucide="plus" class="w-4 h-4 text-white/60"></i><span>Mais</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Annual Toggle (Individual only) -->
+                <div id="upgrade-footer-individual" class="mt-10 flex items-center gap-3 animate-fade-in">
+                    <span class="text-[14px] font-medium text-white">Economize com cobrança anual</span>
+                    <div class="toggle-switch"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= JAVASCRIPT ================= -->
+    <script>
+        // Shim for process.env.API_KEY so the module script can use it
+        window.process = { env: { API_KEY: 'AIzaSyCLZ1CHxNElucRQE23hYNcnhlPh1435byA' } };
+    </script>
+
+    <script type="module">
+        import { GoogleGenAI } from "@google/genai";
+
+        // State management
+        const state = {
+            currentView: 'image'
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderSidebarMenu();
+            renderHistory();
+            
+            // Check current state and switch view if needed (default to marketing for demo if needed, but keeping image logic)
+            // switchMainView('marketing'); // Uncomment to test immediately
+            
+            // Theme/Customize Cards
+            document.querySelectorAll('.theme-card, .customize-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    const group = this.classList.contains('theme-card') ? '.theme-card' : '.customize-card';
+                    document.querySelectorAll(group).forEach(c => c.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+        });
+
+        // --- Existing UI Functions (Preserved & Exported) ---
+        
+        const menuItems = [
+            { id: 'chat', label: 'Bate-papo', icon: 'message-square' },
+            { id: 'image', label: 'Imagem', icon: 'image' }, 
+            { id: 'video', label: 'Vídeo', icon: 'video' },
+            { id: 'tts', label: 'Texto para fala', icon: 'audio-lines' },
+            { id: 'marketing', label: 'Marketing', icon: 'megaphone' },
+            { id: 'history', label: 'Histórico', icon: 'history' },
+        ];
+        
+        const historyData = [
+            { title: 'ONTEM', items: ['Amigável saudação em port...', 'Teste de funcionalidade PHP'] },
+            { title: 'ESTA SEMANA', items: ['Chat IA: Recursos e Melhorias'] }
+        ];
+
+        let isSidebarCollapsed = false;
+
+        window.toggleSidebar = function() {
+            isSidebarCollapsed = !isSidebarCollapsed;
+            const sidebar = document.getElementById('sidebar');
+            const footer = document.getElementById('sidebar-footer');
+            const historyContainer = document.getElementById('history-container');
+            const searchBtn = document.getElementById('sidebar-search-btn');
+            const searchIcon = document.getElementById('sidebar-search-icon');
+            
+            if (isSidebarCollapsed) {
+                sidebar.classList.remove('w-[280px]');
+                sidebar.classList.add('w-[72px]');
+                document.querySelectorAll('.sidebar-text').forEach(el => el.classList.add('hidden'));
+                historyContainer.classList.add('hidden'); 
+                footer.classList.remove('justify-between');
+                footer.classList.add('justify-center');
+                searchBtn.classList.remove('px-[12px]');
+                searchBtn.classList.add('justify-center', 'px-0');
+                searchIcon.classList.remove('mr-[8px]');
+            } else {
+                sidebar.classList.add('w-[280px]');
+                sidebar.classList.remove('w-[72px]');
+                document.querySelectorAll('.sidebar-text').forEach(el => el.classList.remove('hidden'));
+                historyContainer.classList.remove('hidden'); 
+                footer.classList.add('justify-between');
+                footer.classList.remove('justify-center');
+                searchBtn.classList.add('px-[12px]');
+                searchBtn.classList.remove('justify-center', 'px-0');
+                searchIcon.classList.add('mr-[8px]');
+            }
+            renderSidebarMenu();
+            renderHistory(); 
+        };
+
+        window.renderSidebarMenu = function() {
+            const container = document.getElementById('main-menu');
+            container.innerHTML = '';
+            menuItems.forEach(item => {
+                const isActive = item.id === state.currentView;
+                const btn = document.createElement('button');
+                let classes = `h-[36px] w-full flex items-center rounded-[10px] transition-all duration-100 ease-out group `;
+                classes += isSidebarCollapsed ? `justify-center px-0 ` : `px-[12px] gap-[10px] `;
+                classes += isActive ? `bg-[#1f2736] text-white border border-white/5 shadow-inner ` : `text-white/60 hover:bg-sidebar-hover hover:text-white `;
+                btn.className = classes;
+                btn.onclick = () => switchMainView(item.id); 
+                let html = `<i data-lucide="${item.icon}" class="w-[18px] h-[18px] ${isActive ? 'text-accent-neon' : ''}"></i>`;
+                if (!isSidebarCollapsed) html += `<span class="text-[14px] font-medium whitespace-nowrap">${item.label}</span>`;
+                btn.innerHTML = html;
+                container.appendChild(btn);
+            });
+            lucide.createIcons();
+        };
+        
+        window.switchMainView = function(viewId) {
+            state.currentView = viewId;
+            renderSidebarMenu();
+            
+            // Hide all views first
+            const views = ['view-marketing'];
+            views.forEach(v => {
+                const el = document.getElementById(v);
+                if(el) el.classList.add('hidden');
+            });
+            
+            // Show selected view if it exists
+            const viewEl = document.getElementById(`view-${viewId}`);
+            if (viewEl) {
+                viewEl.classList.remove('hidden');
+                lucide.createIcons();
+            } else {
+                // If view not implemented, maybe just log or show a placeholder?
+                // For now, since user asked to "add marketing", only marketing exists in DOM effectively as a specific ID
+                console.log("View not fully implemented yet:", viewId);
+            }
+        };
+
+        window.renderHistory = function() {
+             const container = document.getElementById('history-container');
+             if(isSidebarCollapsed) {
+                 container.style.display = 'none';
+                 return;
+             }
+             container.style.display = 'block';
+             container.innerHTML = '';
+             
+             historyData.forEach(group => {
+                 const title = document.createElement('div');
+                 title.className = 'history-group-title';
+                 title.innerText = group.title;
+                 container.appendChild(title);
+                 
+                 group.items.forEach(item => {
+                     const el = document.createElement('div');
+                     el.className = 'history-item group';
+                     el.innerHTML = `
+                        <span class="history-item-text">${item}</span>
+                        <button class="history-options-btn" onclick="openHistoryCtx(event)">
+                            <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                        </button>
+                     `;
+                     container.appendChild(el);
+                 });
+             });
+             lucide.createIcons();
+        };
+
+        // --- Other UI helpers (Search, Modals, Panels) ---
+        window.openSearchModal = function() {
+            const modal = document.getElementById('search-modal');
+            const content = document.getElementById('search-modal-content');
+            modal.classList.remove('hidden');
+            void modal.offsetWidth; 
+            modal.classList.remove('opacity-0');
+            modal.classList.add('opacity-100');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+            setTimeout(() => modal.querySelector('input').focus(), 100);
+            document.addEventListener('keydown', handleSearchKeydown);
+        };
+        window.closeSearchModal = function(e) {
+            if (e && e.target !== document.getElementById('search-modal')) return;
+            const modal = document.getElementById('search-modal');
+            const content = document.getElementById('search-modal-content');
+            modal.classList.remove('opacity-100');
+            modal.classList.add('opacity-0');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); }, 200);
+            document.removeEventListener('keydown', handleSearchKeydown);
+        };
+        function handleSearchKeydown(e) {
+            if (e.key === 'Escape') closeSearchModal({ target: document.getElementById('search-modal') });
+        }
+
+        window.openHistoryCtx = function(e) {
+            e.stopPropagation();
+            const menu = document.getElementById('history-ctx-menu');
+            const btnRect = e.currentTarget.getBoundingClientRect();
+            menu.style.top = (btnRect.bottom + 5) + 'px';
+            menu.style.left = (btnRect.right - 180) + 'px';
+            menu.classList.add('open');
+            setTimeout(() => { document.addEventListener('click', closeHistoryCtxOutside); }, 10);
+        };
+        function closeHistoryCtxOutside(e) {
+            const menu = document.getElementById('history-ctx-menu');
+            if (!menu.contains(e.target)) {
+                menu.classList.remove('open');
+                document.removeEventListener('click', closeHistoryCtxOutside);
+            }
+        }
+
+        window.toggleUserMenu = function() {
+            const popup = document.getElementById('user-menu-popup');
+            const submenu = document.getElementById('help-submenu');
+            if(submenu) submenu.classList.remove('open');
+            popup.classList.toggle('open');
+            if(popup.classList.contains('open')) {
+                 setTimeout(() => { document.addEventListener('click', closeUserMenuOutside); }, 10);
+            } else {
+                 document.removeEventListener('click', closeUserMenuOutside);
+            }
+        };
+        window.toggleHelpMenu = function(e) {
+            e.stopPropagation();
+            const submenu = document.getElementById('help-submenu');
+            submenu.classList.toggle('open');
+        };
+        function closeUserMenuOutside(e) {
+             const popup = document.getElementById('user-menu-popup');
+             const footer = document.getElementById('sidebar-footer');
+             const submenu = document.getElementById('help-submenu');
+             if (!popup.contains(e.target) && !footer.contains(e.target) && !submenu.contains(e.target)) {
+                 popup.classList.remove('open');
+                 if(submenu) submenu.classList.remove('open');
+                 document.removeEventListener('click', closeUserMenuOutside);
+             }
+        }
+        window.closeUserMenu = function() {
+            document.getElementById('user-menu-popup').classList.remove('open');
+            document.getElementById('help-submenu').classList.remove('open');
+            document.removeEventListener('click', closeUserMenuOutside);
+        };
+
+        window.openSettingsModal = function() {
+            const overlay = document.getElementById('settings-modal-overlay');
+            closeUserMenu();
+            overlay.classList.add('open');
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) closeSettingsModal(); });
+        };
+        window.closeSettingsModal = function() {
+            document.getElementById('settings-modal-overlay').classList.remove('open');
+        };
+        window.switchSettingsTab = function(tabId, navItem) {
+            if(navItem) {
+                 document.querySelectorAll('.settings-nav-item').forEach(item => item.classList.remove('active'));
+                 navItem.classList.add('active');
+            }
+            document.querySelectorAll('.settings-section').forEach(section => section.classList.remove('active'));
+            document.getElementById('settings-' + tabId).classList.add('active');
+        };
+
+        window.openReportModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('report-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeReportModal(); });
+        };
+        window.closeReportModal = function() { document.getElementById('report-modal').classList.remove('open'); };
+
+        window.openFaqModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('faq-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeFaqModal(); });
+        };
+        window.closeFaqModal = function() { document.getElementById('faq-modal').classList.remove('open'); };
+
+        window.openSharedLinksModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('shared-links-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeSharedLinksModal(); });
+        };
+        window.closeSharedLinksModal = function() { document.getElementById('shared-links-modal').classList.remove('open'); };
+
+        window.openUpgradeModal = function() {
+            closeUserMenu();
+            const modal = document.getElementById('upgrade-modal');
+            modal.classList.add('open');
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeUpgradeModal(); });
+            switchUpgradeTab('individual');
+        };
+        window.closeUpgradeModal = function() { document.getElementById('upgrade-modal').classList.remove('open'); };
+        window.switchUpgradeTab = function(mode) {
+            document.querySelectorAll('.upgrade-toggle-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.classList.add('inactive');
+            });
+            document.getElementById('tab-' + mode).classList.add('active');
+            document.getElementById('tab-' + mode).classList.remove('inactive');
+            if(mode === 'individual') {
+                document.getElementById('upgrade-header-individual').classList.remove('hidden');
+                document.getElementById('upgrade-content-individual').classList.remove('hidden');
+                document.getElementById('upgrade-content-individual').classList.add('flex');
+                document.getElementById('upgrade-footer-individual').classList.remove('hidden');
+                document.getElementById('upgrade-header-business').classList.add('hidden');
+                document.getElementById('upgrade-content-business').classList.add('hidden');
+                document.getElementById('upgrade-content-business').classList.remove('flex');
+            } else {
+                document.getElementById('upgrade-header-business').classList.remove('hidden');
+                document.getElementById('upgrade-content-business').classList.remove('hidden');
+                document.getElementById('upgrade-content-business').classList.add('flex');
+                document.getElementById('upgrade-header-individual').classList.add('hidden');
+                document.getElementById('upgrade-content-individual').classList.add('hidden');
+                document.getElementById('upgrade-content-individual').classList.remove('flex');
+                document.getElementById('upgrade-footer-individual').classList.add('hidden');
+            }
+            lucide.createIcons();
+        };
+
+        window.closeAllPanels = function() {
+           // Panels are removed, functionality stubbed
+           console.log("Closing panels");
+        };
+
+        function closeMotionOnEsc(e) {
+            if (e.key === 'Escape') closeAllPanels();
+        }
+    </script>
+</body>
+</html>
